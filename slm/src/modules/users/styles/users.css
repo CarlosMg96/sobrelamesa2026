@@ -1,0 +1,493 @@
+/* ==========================================================================
+   Users (Personal) Module Styles — Light & Dark Theme
+   ========================================================================== */
+
+.usr-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.usr-page-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.usr-page-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--slm-text-subtitle);
+}
+
+/* KPI Strip */
+.usr-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+}
+
+.usr-kpi-card {
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 12px;
+  padding: 0.9rem 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="dark"] .usr-kpi-card {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.usr-kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.usr-kpi-icon.total {
+  background: rgba(13, 110, 253, 0.12);
+  color: #0d6efd;
+}
+
+.usr-kpi-icon.active {
+  background: rgba(25, 135, 84, 0.12);
+  color: #198754;
+}
+
+.usr-kpi-icon.inactive {
+  background: rgba(220, 53, 69, 0.12);
+  color: #dc3545;
+}
+
+.usr-kpi-icon.admins {
+  background: rgba(102, 16, 242, 0.12);
+  color: #6610f2;
+}
+
+[data-theme="dark"] .usr-kpi-icon.total {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .usr-kpi-icon.active {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
+[data-theme="dark"] .usr-kpi-icon.inactive {
+  background: rgba(248, 113, 113, 0.2);
+  color: #f87171;
+}
+
+[data-theme="dark"] .usr-kpi-icon.admins {
+  background: rgba(167, 139, 250, 0.2);
+  color: #c4b5fd;
+}
+
+.usr-kpi-label {
+  font-size: 0.76rem;
+  color: var(--slm-text-subtitle);
+  font-weight: 500;
+}
+
+.usr-kpi-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  line-height: 1.2;
+}
+
+/* User Avatar */
+.usr-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0d6efd 0%, #3d8bfd 100%);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+.usr-avatar.inactive {
+  background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%);
+  opacity: 0.75;
+}
+
+.usr-name {
+  font-weight: 600;
+  color: var(--slm-text-title);
+}
+
+.usr-email {
+  color: var(--slm-text-subtitle);
+  font-size: 0.88rem;
+}
+
+/* Role Badges (matches legacy index_prueba colors + dark mode legibility) */
+.usr-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.usr-badge-master {
+  background-color: #212529;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .usr-badge-master {
+  background-color: #334155;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.usr-badge-admin {
+  background-color: #0d6efd;
+  color: #ffffff;
+}
+
+.usr-badge-ventas {
+  background-color: #198754;
+  color: #ffffff;
+}
+
+.usr-badge-almacen {
+  background-color: #ffc107;
+  color: #1f2937;
+}
+
+.usr-badge-staff {
+  background-color: #6c757d;
+  color: #ffffff;
+}
+
+.usr-badge-chofer {
+  background-color: #0dcaf0;
+  color: #0f172a;
+}
+
+.usr-badge-contabilidad {
+  background-color: #6610f2;
+  color: #ffffff;
+}
+
+.usr-badge-default {
+  background-color: #adb5bd;
+  color: #ffffff;
+}
+
+/* Status Pill */
+.usr-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.usr-status-pill.active {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.usr-status-pill.inactive {
+  background: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .usr-status-pill.active {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
+[data-theme="dark"] .usr-status-pill.inactive {
+  background: rgba(248, 113, 113, 0.2);
+  color: #f87171;
+}
+
+.usr-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Permissions Count Button */
+.usr-perm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: 1px solid var(--slm-input-border);
+  background: var(--slm-input-bg);
+  color: var(--slm-text-title);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.usr-perm-btn:hover {
+  border-color: #0d6efd;
+  color: #0d6efd;
+}
+
+/* Row Actions */
+.usr-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.usr-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--slm-input-border);
+  background: var(--slm-card-bg);
+  color: var(--slm-text-subtitle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.usr-icon-btn:hover {
+  color: #0d6efd;
+  border-color: #0d6efd;
+  background: rgba(13, 110, 253, 0.08);
+}
+
+.usr-icon-btn.perm:hover {
+  color: #0dcaf0;
+  border-color: #0dcaf0;
+  background: rgba(13, 202, 240, 0.1);
+}
+
+.usr-icon-btn.danger:hover {
+  color: #dc3545;
+  border-color: #dc3545;
+  background: rgba(220, 53, 69, 0.1);
+}
+
+.usr-icon-btn.success:hover {
+  color: #198754;
+  border-color: #198754;
+  background: rgba(25, 135, 84, 0.1);
+}
+
+/* Shortcuts Hint */
+.usr-shortcuts-hint {
+  font-size: 0.76rem;
+  color: var(--slm-text-subtitle);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.usr-shortcuts-hint kbd {
+  background: var(--slm-input-bg);
+  color: var(--slm-text-title);
+  border: 1px solid var(--slm-input-border);
+  border-radius: 5px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+}
+
+/* Modal Styles (Bootstrap-compatible React overlay, light & dark safe) */
+.usr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
+  z-index: 1055;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.usr-modal-dialog {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--slm-card-bg);
+  color: var(--slm-text-title);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.usr-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--slm-input-border);
+}
+
+.usr-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.usr-modal-close {
+  border: none;
+  background: transparent;
+  color: var(--slm-text-subtitle);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.25rem 0.35rem;
+  border-radius: 6px;
+}
+
+.usr-modal-close:hover {
+  color: var(--slm-text-title);
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.usr-modal-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.usr-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--slm-input-border);
+}
+
+/* Form Inputs inside Modal (Dark Mode Safe) */
+.usr-form-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--slm-text-label);
+  margin-bottom: 0.35rem;
+}
+
+.usr-form-control,
+.usr-form-select {
+  width: 100%;
+  background: var(--slm-input-bg);
+  color: var(--slm-input-text);
+  border: 1px solid var(--slm-input-border);
+  border-radius: 10px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.usr-form-control::placeholder {
+  color: var(--slm-input-placeholder);
+}
+
+.usr-form-control:focus,
+.usr-form-select:focus {
+  border-color: #0d6efd;
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+}
+
+.usr-pwd-wrap {
+  position: relative;
+}
+
+.usr-pwd-wrap .usr-form-control {
+  padding-right: 2.5rem;
+}
+
+.usr-pwd-toggle {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--slm-text-subtitle);
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+}
+
+.usr-pwd-toggle:hover {
+  color: var(--slm-text-title);
+}
+
+.usr-form-hint {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.74rem;
+  color: var(--slm-text-subtitle);
+}
+
+/* Permissions List inside Modal */
+.usr-perm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.usr-perm-table-wrap {
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--slm-input-border);
+  border-radius: 10px;
+}
+
+.usr-perm-row {
+  cursor: pointer;
+}
+
+.usr-perm-row td {
+  color: var(--slm-text-title);
+}
