@@ -1,0 +1,544 @@
+/* ==========================================================================
+   Reports (Reportes) Module Styles — Light + Dark Theme
+   ========================================================================== */
+
+.rep-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.rep-page-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rep-page-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: var(--slm-text-subtitle);
+}
+
+.rep-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Global Date Range Bar */
+.rep-date-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.rep-preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rep-preset-btn {
+  border: 1px solid var(--slm-input-border);
+  background: var(--slm-input-bg);
+  color: var(--slm-text-label);
+  border-radius: 999px;
+  padding: 0.36rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rep-preset-btn:hover {
+  border-color: #0d6efd;
+  color: #0d6efd;
+}
+
+.rep-preset-btn.active {
+  background: var(--slm-primary-gradient);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(13, 110, 253, 0.28);
+}
+
+.rep-date-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rep-date-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--slm-text-subtitle);
+  font-weight: 600;
+}
+
+.rep-date-field input[type="date"] {
+  background: var(--slm-input-bg);
+  color: var(--slm-input-text);
+  border: 1px solid var(--slm-input-border);
+  border-radius: 10px;
+  padding: 0.36rem 0.65rem;
+  font-size: 0.82rem;
+}
+
+/* KPI Summary Cards */
+.rep-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.rep-kpi-card {
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rep-kpi-card:hover {
+  transform: translateY(-1px);
+}
+
+.rep-kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.rep-kpi-icon.primary {
+  background: rgba(13, 110, 253, 0.12);
+  color: #0d6efd;
+}
+
+.rep-kpi-icon.success {
+  background: rgba(25, 135, 84, 0.13);
+  color: #198754;
+}
+
+.rep-kpi-icon.info {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0284c7;
+}
+
+.rep-kpi-icon.danger {
+  background: rgba(220, 53, 69, 0.13);
+  color: #dc3545;
+}
+
+.rep-kpi-icon.purple {
+  background: rgba(124, 58, 237, 0.13);
+  color: #7c3aed;
+}
+
+[data-theme="dark"] .rep-kpi-icon.primary {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .rep-kpi-icon.success {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+[data-theme="dark"] .rep-kpi-icon.info {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
+[data-theme="dark"] .rep-kpi-icon.danger {
+  background: rgba(248, 113, 113, 0.18);
+  color: #f87171;
+}
+
+[data-theme="dark"] .rep-kpi-icon.purple {
+  background: rgba(167, 139, 250, 0.2);
+  color: #a78bfa;
+}
+
+.rep-kpi-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.rep-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--slm-text-subtitle);
+}
+
+.rep-kpi-value {
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  line-height: 1.25;
+  margin-top: 0.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rep-kpi-meta {
+  font-size: 0.74rem;
+  color: var(--slm-text-subtitle);
+  margin-top: 0.2rem;
+}
+
+/* Report Tabs Bar */
+.rep-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.rep-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: 12px;
+  border: var(--slm-card-border);
+  background: var(--slm-card-bg);
+  color: var(--slm-text-label);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rep-tab-btn:hover {
+  border-color: rgba(13, 110, 253, 0.5);
+  color: #0d6efd;
+}
+
+.rep-tab-btn.active {
+  background: var(--slm-primary-gradient);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(13, 110, 253, 0.28);
+}
+
+/* Sub-toolbar inside each report card */
+.rep-subtoolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.rep-subtoolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rep-search-input {
+  background: var(--slm-input-bg);
+  color: var(--slm-input-text);
+  border: 1px solid var(--slm-input-border);
+  border-radius: 999px;
+  padding: 0.38rem 0.85rem;
+  font-size: 0.82rem;
+  min-width: 210px;
+}
+
+.rep-search-input::placeholder {
+  color: var(--slm-input-placeholder);
+}
+
+/* Badges */
+.rep-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rep-badge-primary {
+  background: rgba(13, 110, 253, 0.13);
+  color: #0d6efd;
+}
+
+.rep-badge-success {
+  background: rgba(25, 135, 84, 0.14);
+  color: #15803d;
+}
+
+.rep-badge-warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.rep-badge-danger {
+  background: rgba(220, 53, 69, 0.14);
+  color: #dc2626;
+}
+
+.rep-badge-info {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+}
+
+.rep-badge-neutral {
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
+
+[data-theme="dark"] .rep-badge-primary {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .rep-badge-success {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+}
+
+[data-theme="dark"] .rep-badge-warning {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde047;
+}
+
+[data-theme="dark"] .rep-badge-danger {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .rep-badge-info {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .rep-badge-neutral {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+/* Rank pill */
+.rep-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--slm-text-label);
+}
+
+.rep-rank-pill.top-1 {
+  background: rgba(245, 158, 11, 0.22);
+  color: #d97706;
+}
+
+.rep-rank-pill.top-2 {
+  background: rgba(148, 163, 184, 0.26);
+  color: #64748b;
+}
+
+.rep-rank-pill.top-3 {
+  background: rgba(180, 83, 9, 0.18);
+  color: #b45309;
+}
+
+[data-theme="dark"] .rep-rank-pill.top-1 {
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .rep-rank-pill.top-2 {
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .rep-rank-pill.top-3 {
+  color: #fdba74;
+}
+
+/* Progress / Share Bar */
+.rep-bar-track {
+  width: 100%;
+  min-width: 72px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+  margin-top: 0.28rem;
+}
+
+.rep-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0d6efd 0%, #38bdf8 100%);
+  transition: width 0.25s ease;
+}
+
+.rep-bar-fill.success {
+  background: linear-gradient(90deg, #16a34a 0%, #4ade80 100%);
+}
+
+.rep-bar-fill.danger {
+  background: linear-gradient(90deg, #dc2626 0%, #f87171 100%);
+}
+
+/* Segmented pills inside tab */
+.rep-segmented {
+  display: inline-flex;
+  background: var(--slm-input-bg);
+  border: 1px solid var(--slm-input-border);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.rep-segmented button {
+  border: none;
+  background: transparent;
+  color: var(--slm-text-subtitle);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.32rem 0.72rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rep-segmented button.active {
+  background: var(--slm-card-bg);
+  color: var(--slm-text-title);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+/* Drilldown panel */
+.rep-drilldown-card {
+  margin-top: 1rem;
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.rep-drilldown-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1.15rem;
+  background: rgba(13, 110, 253, 0.05);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+[data-theme="dark"] .rep-drilldown-header {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+/* Payment methods grid */
+.rep-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1rem;
+}
+
+.rep-section-card {
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.rep-section-title {
+  margin: 0;
+  padding: 0.9rem 1.15rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Empty & loading state */
+.rep-empty-state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--slm-text-subtitle);
+}
+
+.rep-empty-state i {
+  font-size: 2rem;
+  opacity: 0.5;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.rep-totals-row td {
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--slm-text-title);
+}
+
+[data-theme="dark"] .rep-totals-row td {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.rep-muted-sub {
+  font-size: 0.76rem;
+  color: var(--slm-text-subtitle);
+}
+
+.rep-ua-cell {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.76rem;
+  color: var(--slm-text-subtitle);
+}
+
+/* Dark mode tweaks for tables inside report cards */
+[data-theme="dark"] .rep-section-card .table-custom,
+[data-theme="dark"] .rep-drilldown-card .table-custom {
+  color: var(--slm-text-title);
+}
