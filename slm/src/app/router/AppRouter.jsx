@@ -17,6 +17,8 @@ import ClientEventsPage from '../../modules/client_events/pages/ClientEventsPage
 import IncomePage from '../../modules/income/pages/IncomePage';
 import UsersPage from '../../modules/users/pages/UsersPage';
 import WarehouseEventsPage from '../../modules/warehouse/pages/WarehouseEventsPage';
+import ReportsPage from '../../modules/reports/pages/ReportsPage';
+import SettingsPage from '../../modules/settings/pages/SettingsPage';
 
 function PublicRoute({ children }) {
   const { user } = useAuth();
@@ -56,6 +58,8 @@ export function AppRouter() {
         <Route path="/income" element={<IncomePage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/events/warehouse" element={<WarehouseEventsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>
   );

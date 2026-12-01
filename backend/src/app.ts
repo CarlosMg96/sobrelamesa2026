@@ -6,6 +6,8 @@ import clientEventsModule from "./modules/client_events";
 import incomeModule from "./modules/income";
 import usersModule from "./modules/users";
 import warehouseModule from "./modules/warehouse";
+import reportsModule from "./modules/reports";
+import settingsModule from "./modules/settings";
 import express from 'express';
 import cors from 'cors';
 const app = express();
@@ -25,5 +27,7 @@ app.use("/api/client-events", clientEventsModule.routes);
 app.use("/api/income", incomeModule.routes);
 app.use("/api/users", usersModule.routes);
 app.use("/api/warehouse", warehouseModule.routes);
+app.use("/api/reports", reportsModule.routes);
+app.use("/api/settings", settingsModule.routes);
 
 export default app;

@@ -20,11 +20,11 @@ const MENU_SECTIONS = [
   {
     title: 'OTROS',
     items: [
-      { to: '/income', icon: 'bi-cash-coin', label: 'Ingresos' },
-      { to: '/events/clients', icon: 'bi-person-lines-fill', label: 'Eventos por cliente' },
-      { to: '/reports', icon: 'bi-bar-chart', label: 'Reportes' },
-      { to: '/settings', icon: 'bi-gear', label: 'Config. General' },
-      { to: '/dashboard-legacy', icon: 'bi-arrow-left-circle', label: 'Dashboard Antiguo' },
+      { to: '/income', icon: 'bi-cash-coin', label: 'Ingresos', end: true },
+      { to: '/events/clients', icon: 'bi-person-lines-fill', label: 'Eventos por cliente', end: true },
+      { to: '/reports', icon: 'bi-bar-chart', label: 'Reportes', end: true },
+      { to: '/settings', icon: 'bi-gear', label: 'Config. General', end: true },
+      { to: '/dashboard-legacy', icon: 'bi-arrow-left-circle', label: 'Dashboard Antiguo', end: true },
     ],
   },
 ];
