@@ -7,14 +7,14 @@ const MENU_SECTIONS = [
   {
     title: null, // Sección Principal
     items: [
-      { to: '/dashboard', icon: 'bi-speedometer2', label: 'Inicio' },
-      { to: '/calendar', icon: 'bi-calendar-event', label: 'Agenda' },
-      { to: '/events', icon: 'bi-receipt', label: 'Cotizaciones' },
-      { to: '/products', icon: 'bi-box-seam', label: 'Inventario' },
-      { to: '/inventory-daily', icon: 'bi-calendar3-week', label: 'Inventario por día' },
-      { to: '/products/new', icon: 'bi-box', label: 'Inventario (Nuevo)' },
-      { to: '/events/warehouse', icon: 'bi-truck', label: 'Eventos en curso' },
-      { to: '/users', icon: 'bi-people', label: 'Usuarios' },
+      { to: '/dashboard', icon: 'bi-speedometer2', label: 'Inicio', end: true },
+      { to: '/calendar', icon: 'bi-calendar-event', label: 'Agenda', end: true },
+      { to: '/events', icon: 'bi-receipt', label: 'Cotizaciones', end: true },
+      { to: '/products', icon: 'bi-box-seam', label: 'Productos', end: true },
+      { to: '/inventory', icon: 'bi-clipboard-data', label: 'Inventario', end: true },
+      { to: '/inventory/day', icon: 'bi-calendar3-week', label: 'Inventario por día', end: true },
+      { to: '/events/warehouse', icon: 'bi-truck', label: 'Eventos en curso', end: true },
+      { to: '/users', icon: 'bi-people', label: 'Usuarios', end: true },
     ],
   },
   {
@@ -67,6 +67,7 @@ const Sidebar = ({ isMini, onToggleMini, onCloseMobile }) => {
               <li key={item.to}>
                 <NavLink
                   to={item.to}
+                  end={Boolean(item.end)}
                   className={({ isActive }) =>
                     `nav-link-custom ${isActive ? 'active' : ''}`
                   }
