@@ -1,0 +1,175 @@
+/* Modales del módulo de Cotizaciones (Events) con soporte Light / Dark Mode */
+
+.slm-event-modal-backdrop {
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(3px);
+  z-index: 1100;
+}
+
+.slm-event-modal-content {
+  border-radius: 16px;
+  border: 1px solid var(--slm-border-color, #e2e8f0);
+  background-color: var(--slm-card-bg, #ffffff);
+  color: var(--slm-text-title, #0f172a);
+  overflow: hidden;
+}
+
+.slm-event-modal-header {
+  background-color: var(--slm-surface-subtle, #f8fafc);
+  border-bottom: 1px solid var(--slm-border-color, #e2e8f0);
+  padding: 1rem 1.5rem;
+}
+
+.slm-event-modal-footer {
+  background-color: var(--slm-surface-subtle, #f8fafc);
+  border-top: 1px solid var(--slm-border-color, #e2e8f0);
+  padding: 0.85rem 1.5rem;
+}
+
+.slm-event-subcard {
+  background-color: var(--slm-surface-subtle, #f8fafc);
+  border: 1px solid var(--slm-border-color, #e2e8f0);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+}
+
+.slm-event-tabs {
+  background-color: var(--slm-surface-subtle, #f1f5f9);
+  border: 1px solid var(--slm-border-color, #e2e8f0);
+  border-radius: 999px;
+  padding: 4px;
+  display: flex;
+  gap: 4px;
+}
+
+.slm-event-tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--slm-text-muted, #64748b);
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.55rem 0.75rem;
+  border-radius: 999px;
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+
+.slm-event-tab-btn:hover {
+  color: var(--slm-text-title, #0f172a);
+}
+
+.slm-event-tab-btn.active {
+  background-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+}
+
+.slm-event-modal-table {
+  color: var(--slm-text-title, #0f172a);
+  font-size: 0.86rem;
+}
+
+.slm-event-modal-table thead th {
+  background-color: var(--slm-surface-subtle, #f1f5f9);
+  color: var(--slm-text-muted, #475569);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--slm-border-color, #e2e8f0);
+}
+
+.slm-event-modal-table td {
+  border-color: var(--slm-border-color, #e2e8f0);
+  vertical-align: middle;
+}
+
+.slm-event-modal-content .form-control,
+.slm-event-modal-content .form-select {
+  background-color: var(--slm-input-bg, #ffffff);
+  color: var(--slm-text-title, #0f172a);
+  border-color: var(--slm-border-color, #cbd5e1);
+}
+
+.slm-event-modal-content .input-group-text {
+  background-color: var(--slm-surface-subtle, #f8fafc);
+  color: var(--slm-text-muted, #64748b);
+  border-color: var(--slm-border-color, #cbd5e1);
+}
+
+/* Dark Mode overrides */
+[data-theme="dark"] .slm-event-modal-content {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .slm-event-modal-header,
+[data-theme="dark"] .slm-event-modal-footer {
+  background-color: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-subcard {
+  background-color: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-tabs {
+  background-color: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-tab-btn {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .slm-event-tab-btn:hover {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .slm-event-modal-table {
+  color: #e2e8f0;
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: rgba(148, 163, 184, 0.06);
+  --bs-table-color: #e2e8f0;
+  --bs-table-striped-color: #e2e8f0;
+  --bs-table-hover-color: #ffffff;
+}
+
+[data-theme="dark"] .slm-event-modal-table thead th {
+  background-color: #0f172a;
+  color: #94a3b8;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-modal-table td {
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-modal-content .form-control,
+[data-theme="dark"] .slm-event-modal-content .form-select {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-modal-content .input-group-text {
+  background-color: #1e293b;
+  color: #94a3b8;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .slm-event-modal-content .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+[data-theme="dark"] .slm-event-modal-content .text-dark {
+  color: #f1f5f9 !important;
+}
+
+[data-theme="dark"] .slm-event-modal-content .text-muted {
+  color: #94a3b8 !important;
+}

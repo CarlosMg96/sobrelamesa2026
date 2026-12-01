@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { getCatalogsService, getEventDetailService, saveQuoteService, addCommentService } from '../services/events.service';
+import { getCatalogsService, getEventDetailService, saveQuoteService, addCommentService, deleteCommentService } from '../services/events.service';
 import { checkStockAvailabilityService } from '../../products/services/products.service';
 import { showToast, showAlert, showConfirm } from '../../../shared/utils/alerts';
 import GeneralDataCard from '../components/quote/GeneralDataCard';
@@ -291,6 +291,33 @@ export default function QuoteEditor() {
         }
     };
 
+    // Eliminar comentario interno
+    const handleDeleteComment = async (comment) => {
+        if (!comment) return;
+        const confirm = await showConfirm({
+            title: '¿Eliminar comentario?',
+            text: 'Esta acción eliminará el comentario interno permanentemente.',
+            confirmButtonText: 'Sí, eliminar',
+            icon: 'warning'
+        });
+        if (!confirm.isConfirmed) return;
+
+        if (comment.isLocal || !comment.id) {
+            setComments(prev => prev.filter(c => c.id !== comment.id));
+            showToast('Comentario eliminado', 'info');
+            return;
+        }
+
+        try {
+            await deleteCommentService(comment.id);
+            setComments(prev => prev.filter(c => c.id !== comment.id));
+            showToast('Comentario eliminado correctamente', 'success');
+        } catch (err) {
+            console.error('Error eliminando comentario:', err);
+            showToast(err?.response?.data?.message || 'Error al eliminar el comentario', 'error');
+        }
+    };
+
     // Guardar Cotización (Crear o Actualizar)
     const handleSaveQuote = async (customStatus) => {
         if (!formState.cliente_id) {
@@ -506,6 +533,7 @@ export default function QuoteEditor() {
                 setQuoteType={(val) => setIsLossNote(val === 'NOTA DE PÉRDIDA')}
                 comments={comments}
                 onAddComment={handleAddComment}
+                onDeleteComment={handleDeleteComment}
             />
 
             {/* Panel 3: Resumen Financiero y Acciones */}
