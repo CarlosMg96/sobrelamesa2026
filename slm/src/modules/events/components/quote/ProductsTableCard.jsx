@@ -10,7 +10,8 @@ export default function ProductsTableCard({
     quoteType = 'COTIZACIÓN',
     setQuoteType,
     comments = [],
-    onAddComment
+    onAddComment,
+    onDeleteComment
 }) {
     const [showAddCommentModal, setShowAddCommentModal] = useState(false);
     const [commentText, setCommentText] = useState('');
@@ -913,12 +914,13 @@ export default function ProductsTableCard({
                                     <th>COMENTARIO</th>
                                     <th style={{ width: '160px' }}>USUARIO</th>
                                     <th style={{ width: '140px' }}>FECHA</th>
+                                    {onDeleteComment && <th style={{ width: '70px' }} className="text-center">ACCIÓN</th>}
                                 </tr>
                             </thead>
                             <tbody>
                                 {comments.length === 0 ? (
                                     <tr>
-                                        <td colSpan="4" className="text-center py-3 text-muted">
+                                        <td colSpan={onDeleteComment ? 5 : 4} className="text-center py-3 text-muted">
                                             No hay comentarios en este evento.
                                         </td>
                                     </tr>
@@ -931,6 +933,18 @@ export default function ProductsTableCard({
                                             <td className="text-muted">
                                                 {c.created_at ? new Date(c.created_at).toLocaleDateString() : '-'}
                                             </td>
+                                            {onDeleteComment && (
+                                                <td className="text-center">
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-danger rounded-pill px-2 py-0"
+                                                        title="Eliminar comentario"
+                                                        onClick={() => onDeleteComment(c)}
+                                                    >
+                                                        <i className="bi bi-trash"></i>
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     ))
                                 )}

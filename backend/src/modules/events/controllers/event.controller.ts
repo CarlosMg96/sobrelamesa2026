@@ -1,9 +1,12 @@
 import { Request, Response } from "express";
+import fs from "fs";
+import path from "path";
 import { EventService } from "../services/event.service";
 import { sendResponse } from "../../../core/response";
 import { Event } from "../interfaces/event";
 import { buildEventReportHtml, renderHtmlToPdfBuffer, PdfReportMode } from "../utils/eventPdfGenerator";
 import { generateNativeEventPdfBuffer } from "../utils/nativePdfRenderer";
+import { COMPROBANTES_DIR } from "../respository/event.repository.mysql";
 
 export class EventController {
     constructor(private readonly service: EventService) { }
@@ -317,6 +320,297 @@ export class EventController {
         } catch (error) {
             console.error("Error in generateEventPdf:", error);
             return res.status(500).send("Error al generar el PDF del evento");
+        }
+    }
+
+    private getUserContext(req: Request): { id: number; name: string } {
+        const user = (req as any).user || {};
+        return {
+            id: Number(user.id) || 0,
+            name: String(user.name || user.email || 'Sistema')
+        };
+    }
+
+    async deleteComment(req: Request, res: Response) {
+        try {
+            const commentId = Number(req.params.commentId || req.body?.comment_id || req.body?.id);
+            if (!commentId) {
+                return sendResponse(res, 400, "ID de comentario requerido");
+            }
+            const deleted = await this.service.deleteComment(commentId);
+            if (!deleted) {
+                return sendResponse(res, 404, "Comentario no encontrado");
+            }
+            return sendResponse(res, 200, "Comentario eliminado correctamente", { deleted: true, id: commentId });
+        } catch (error) {
+            console.error("Error in deleteComment:", error);
+            return sendResponse(res, 500, "Error al eliminar el comentario", error);
+        }
+    }
+
+    async authorizeEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.authorizeEvent(eventId, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Estado de autorización actualizado con éxito", result);
+        } catch (error) {
+            console.error("Error in authorizeEvent:", error);
+            return sendResponse(res, 500, "Error al autorizar el evento", error);
+        }
+    }
+
+    async confirmEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.confirmEvent(eventId, name);
+            if (!result.ok) {
+                const statusCode = result.error === 'not_found' ? 404 : 400;
+                return sendResponse(res, statusCode, result.message, { error: result.error });
+            }
+            return sendResponse(res, 200, result.message, result.event);
+        } catch (error) {
+            console.error("Error in confirmEvent:", error);
+            return sendResponse(res, 500, "Error al confirmar el evento", error);
+        }
+    }
+
+    async cancelEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.cancelEvent(eventId, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Evento cancelado correctamente", result);
+        } catch (error) {
+            console.error("Error in cancelEvent:", error);
+            return sendResponse(res, 500, "Error al cancelar el evento", error);
+        }
+    }
+
+    async uncancelEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.uncancelEvent(eventId, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Cotización restaurada correctamente", result);
+        } catch (error) {
+            console.error("Error in uncancelEvent:", error);
+            return sendResponse(res, 500, "Error al restaurar la cotización", error);
+        }
+    }
+
+    async duplicateEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.duplicateEvent(eventId, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Evento duplicado correctamente", result);
+        } catch (error) {
+            console.error("Error in duplicateEvent:", error);
+            return sendResponse(res, 500, "Error al duplicar el evento", error);
+        }
+    }
+
+    async completeEvent(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.eID || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.completeEvent(eventId, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Evento finalizado correctamente", result);
+        } catch (error) {
+            console.error("Error in completeEvent:", error);
+            return sendResponse(res, 500, "Error al finalizar el evento", error);
+        }
+    }
+
+    async changeDeliveryStatus(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.eid || req.body?.evento_id);
+            const status = Number(req.body?.status ?? req.body?.status_entrega);
+            if (!eventId || Number.isNaN(status)) {
+                return sendResponse(res, 400, "ID de evento y estado de entrega requeridos");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.changeDeliveryStatus(eventId, status, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Estado de logística actualizado con éxito", result);
+        } catch (error) {
+            console.error("Error in changeDeliveryStatus:", error);
+            return sendResponse(res, 500, "Error al actualizar el estado de logística", error);
+        }
+    }
+
+    async getLossNote(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.query?.eid || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const result = await this.service.getLossNote(eventId);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Nota de pérdida obtenida correctamente", result);
+        } catch (error) {
+            console.error("Error in getLossNote:", error);
+            return sendResponse(res, 500, "Error al obtener la nota de pérdida", error);
+        }
+    }
+
+    async updateQuantityReceived(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            const productoId = Number(req.body?.producto_id);
+            const detalleId = req.body?.detalle_id ? Number(req.body.detalle_id) : undefined;
+            const cantidadRecibida = Number(req.body?.cantidad_recibida);
+
+            if (!eventId || (!productoId && !detalleId) || Number.isNaN(cantidadRecibida) || cantidadRecibida < 0) {
+                return sendResponse(res, 400, "Parámetros inválidos para actualizar cantidad recibida");
+            }
+            const result = await this.service.updateQuantityReceived(eventId, productoId, cantidadRecibida, detalleId);
+            return sendResponse(res, 200, "Cantidad recibida actualizada correctamente", result);
+        } catch (error) {
+            console.error("Error in updateQuantityReceived:", error);
+            return sendResponse(res, 500, "Error al actualizar cantidad recibida", error);
+        }
+    }
+
+    async getEventPayments(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.query?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const result = await this.service.getEventPayments(eventId);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Detalles de pago obtenidos correctamente", result);
+        } catch (error) {
+            console.error("Error in getEventPayments:", error);
+            return sendResponse(res, 500, "Error al obtener los detalles de pago", error);
+        }
+    }
+
+    async changePaymentStatus(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId || !req.body?.opc) {
+                return sendResponse(res, 400, "ID de evento y opción de pago (opc) son requeridos");
+            }
+            const { id, name } = this.getUserContext(req);
+            const result = await this.service.changePaymentStatus(eventId, req.body, id, name);
+            return sendResponse(res, 200, result.message, result);
+        } catch (error: any) {
+            console.error("Error in changePaymentStatus:", error);
+            return sendResponse(res, 400, error?.message || "Error al procesar el movimiento de pago");
+        }
+    }
+
+    async updatePaymentConfig(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            const tipoPago = Number(req.body?.tipo_pago);
+            const deposito = Number(req.body?.deposito);
+            if (!eventId || Number.isNaN(tipoPago) || Number.isNaN(deposito)) {
+                return sendResponse(res, 400, "Parámetros inválidos para configuración de pago");
+            }
+            const { name } = this.getUserContext(req);
+            const result = await this.service.updatePaymentConfig(eventId, { tipo_pago: tipoPago, deposito }, name);
+            if (!result) {
+                return sendResponse(res, 404, "Evento no encontrado");
+            }
+            return sendResponse(res, 200, "Configuración de pago actualizada correctamente", result);
+        } catch (error) {
+            console.error("Error in updatePaymentConfig:", error);
+            return sendResponse(res, 500, "Error al actualizar configuración de pago", error);
+        }
+    }
+
+    async addPayment(req: Request, res: Response) {
+        try {
+            const eventId = Number(req.params.id || req.body?.evento_id);
+            if (!eventId) {
+                return sendResponse(res, 400, "ID de evento requerido");
+            }
+            const { id } = this.getUserContext(req);
+            const result = await this.service.addPayment({ ...req.body, evento_id: eventId }, id);
+            return sendResponse(res, 200, "Pago registrado correctamente", result);
+        } catch (error) {
+            console.error("Error in addPayment:", error);
+            return sendResponse(res, 500, "Error al registrar el pago", error);
+        }
+    }
+
+    async deleteIncome(req: Request, res: Response) {
+        try {
+            const ingresoId = Number(req.params.ingresoId || req.body?.folio);
+            if (!ingresoId) {
+                return sendResponse(res, 400, "Folio del ingreso requerido");
+            }
+            const { id } = this.getUserContext(req);
+            const result = await this.service.deleteIncome(ingresoId, id);
+            if (!result.ok) {
+                return sendResponse(res, 400, result.message, result.ingreso || null);
+            }
+            return sendResponse(res, 200, result.message, result.ingreso);
+        } catch (error) {
+            console.error("Error in deleteIncome:", error);
+            return sendResponse(res, 500, "Error al eliminar el ingreso", error);
+        }
+    }
+
+    async getPaymentEvidence(req: Request, res: Response) {
+        try {
+            const rawName = String(req.params.filename || '');
+            const safeName = path.basename(rawName);
+            if (!safeName || safeName !== rawName) {
+                return res.status(400).send("Nombre de archivo inválido");
+            }
+            const filePath = path.join(COMPROBANTES_DIR, safeName);
+            if (!fs.existsSync(filePath)) {
+                return res.status(404).send("Comprobante no encontrado");
+            }
+            return res.sendFile(filePath);
+        } catch (error) {
+            console.error("Error in getPaymentEvidence:", error);
+            return res.status(500).send("Error al obtener comprobante");
         }
     }
 

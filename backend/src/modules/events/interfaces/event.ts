@@ -147,6 +147,7 @@ export interface CatalogsResponse {
     companies?: any[];
     clientTypes?: any[];
     paymentTypes: readonly PaymentTypeCatalogItem[] | { id: number; name: string }[];
+    holidays?: Record<string, any>;
 }
 
 export interface CreateQuickClientDTO {
@@ -176,4 +177,124 @@ export interface CreateQuickCompanyDTO {
 export interface CreateQuickPlaceDTO {
     nombre: string;
     direccion: string;
+}
+
+export interface QuoteTotals {
+    subtotal: number;
+    total_sin_servicio: number;
+    deposito: number;
+    deposito2: number;
+    cobro_deposito: number;
+    opc_descuento: boolean;
+    costo_descuento: number;
+    pruebas: number;
+    iva: number;
+    total: number;
+    tota_con_deposito2: number;
+}
+
+export interface LossNoteTotals {
+    subtotal: number;
+    subtotal_prod_loss: number;
+    total_sin_servicio: number;
+    paso_descuento: number;
+    iva: number;
+    total: number;
+}
+
+export interface LossNoteProductItem {
+    id: number;
+    evento_id: number;
+    producto_id: number;
+    producto: string;
+    clave?: string;
+    cantidad: number;
+    cantidad_recibida: number;
+    cantidad_perdida: number;
+    precio_producto: number;
+    precio_reposicion: number;
+    descuento: number;
+    nota_descuento: number;
+    dias: number;
+    row_position: number;
+    agregado_en: string;
+    agregado_por: string;
+    created_at?: string;
+}
+
+export interface LossNoteResponse {
+    event: Event;
+    lossProducts: LossNoteProductItem[];
+    allProducts: LossNoteProductItem[];
+    responseQuoteEvent: QuoteTotals;
+    responseProdLoss: LossNoteTotals;
+    responsePagos: any[];
+    responseNumCotizacion: number;
+    eventoDevuelto: boolean;
+    message: string;
+}
+
+export interface PaymentRecord {
+    id: number;
+    evento_id: number;
+    tipo_ingreso: string;
+    importe: number;
+    importe_real: number;
+    fecha: string;
+    fecha_devolucion?: string | null;
+    forma_pago: number;
+    comprobante: string;
+    concepto: string;
+    num_factura: string;
+    status: number;
+    created_at?: string;
+    ultima_accion?: string;
+    usuario_ultima_accion?: string;
+}
+
+export interface EventPaymentsResponse {
+    responseQuoteEvent: QuoteTotals;
+    responsePagos: PaymentRecord[];
+    allPagos: PaymentRecord[];
+    responseNumCotizacion: number;
+    tipo_pago: number | null;
+    deposito: number | null;
+    status_recibido: number;
+    total_nota_perdida: number;
+    status_pago: number;
+    status_deposito: number;
+}
+
+export interface ChangePaymentStatusDTO {
+    opc: string;
+    payment_remaining?: number | string;
+    deposit_remaining?: number | string;
+    importe_real?: number | string | null;
+    payment_date?: string;
+    deposit_return_date?: string;
+    concepto?: string;
+    metodo_pago?: number | string;
+    num_factura?: string;
+    evidence_base64?: string;
+    evidence_filename?: string;
+}
+
+export interface AddPaymentDTO {
+    evento_id: number;
+    importe?: number | string;
+    importe_real?: number | string;
+    fecha?: string;
+    fecha_devolucion?: string;
+    forma_pago?: number | string;
+    concepto?: string;
+    num_factura?: string;
+    tipo_ingreso?: string;
+    deposito?: number;
+    evidence_base64?: string;
+    evidence_filename?: string;
+}
+
+export interface UpdatePaymentConfigDTO {
+    tipo_pago: number;
+    deposito: number;
 }

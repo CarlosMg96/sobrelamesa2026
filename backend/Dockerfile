@@ -1,5 +1,13 @@
 # Base stage para dependencias con pnpm
 FROM node:24-alpine AS base
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont
+ENV CHROME_PATH=/usr/bin/chromium-browser
 RUN npm install -g pnpm@10
 
 WORKDIR /app
@@ -25,6 +33,14 @@ RUN pnpm run build
 
 # Target para producción optimizado
 FROM node:24-alpine AS prod
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont
+ENV CHROME_PATH=/usr/bin/chromium-browser
 RUN npm install -g pnpm@10
 
 WORKDIR /app

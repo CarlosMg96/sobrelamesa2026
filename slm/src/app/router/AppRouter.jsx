@@ -11,6 +11,12 @@ import CalendarPage from '../../modules/events/pages/calendar';
 import Quote from '../../modules/events/pages/quote';
 import QuoteEditor from '../../modules/events/pages/QuoteEditor';
 import ListProducts from '../../modules/products/pages/listProducts';
+import InventoryPage from '../../modules/inventory/pages/InventoryPage';
+import InventoryDayPage from '../../modules/inventory/pages/InventoryDayPage';
+import ClientEventsPage from '../../modules/client_events/pages/ClientEventsPage';
+import IncomePage from '../../modules/income/pages/IncomePage';
+import UsersPage from '../../modules/users/pages/UsersPage';
+import WarehouseEventsPage from '../../modules/warehouse/pages/WarehouseEventsPage';
 
 function PublicRoute({ children }) {
   const { user } = useAuth();
@@ -43,6 +49,13 @@ export function AppRouter() {
         <Route path="/events/new" element={<QuoteEditor />} />
         <Route path="/events/edit/:id" element={<QuoteEditor />} />
         <Route path="/products" element={<ListProducts />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/inventory/day" element={<InventoryDayPage />} />
+        <Route path="/inventory-daily" element={<Navigate to="/inventory/day" replace />} />
+        <Route path="/events/clients" element={<ClientEventsPage />} />
+        <Route path="/income" element={<IncomePage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/events/warehouse" element={<WarehouseEventsPage />} />
       </Route>
     </Routes>
   );
