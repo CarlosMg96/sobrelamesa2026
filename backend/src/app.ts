@@ -8,6 +8,7 @@ import usersModule from "./modules/users";
 import warehouseModule from "./modules/warehouse";
 import reportsModule from "./modules/reports";
 import settingsModule from "./modules/settings";
+import publicModule from "./modules/public";
 import express from 'express';
 import cors from 'cors';
 const app = express();
@@ -29,5 +30,6 @@ app.use("/api/users", usersModule.routes);
 app.use("/api/warehouse", warehouseModule.routes);
 app.use("/api/reports", reportsModule.routes);
 app.use("/api/settings", settingsModule.routes);
+app.use("/api/public", publicModule.routes);
 
 export default app;
