@@ -117,14 +117,25 @@ function resolveProductImageSrc(imagen?: string): string {
     return `https://sobre-la-mesa.com/images/productos/${encodeURIComponent(imagen)}`;
 }
 
-function resolveSignatureSrc(firma?: string, folder: 'firmas' | 'firmas_logistica' = 'firmas'): string {
+function resolveSignatureSrc(firma?: string, folder: 'firmas' | 'firmas_logistica' | 'firmas_remision' = 'firmas'): string {
     if (!firma || firma === 'default.png') return '';
+    const uploadRoots = [
+        path.resolve(__dirname, '../../../../uploads', folder, firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas_remision', firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas_logistica', firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas', firma),
+    ];
+    for (const upPath of uploadRoots) {
+        const uri = fileToDataUri(upPath);
+        if (uri) return uri;
+    }
     for (const root of LOCAL_IMAGE_ROOTS) {
         const localSig = path.join(root, 'images', folder, firma);
         const uri = fileToDataUri(localSig);
         if (uri) return uri;
     }
-    return `https://sobre-la-mesa.com/images/${folder}/${encodeURIComponent(firma)}`;
+    const remoteFolder = folder === 'firmas_remision' ? 'firmas_logistica' : folder;
+    return `https://sobre-la-mesa.com/images/${remoteFolder}/${encodeURIComponent(firma)}`;
 }
 
 function escapeHtml(value: unknown): string {
@@ -467,7 +478,7 @@ export function buildEventReportHtml(
             `;
         }).join('');
 
-        const firmaRemisionSrc = resolveSignatureSrc(ev.firma_remision || ev.firma_logistica, 'firmas_logistica');
+        const firmaRemisionSrc = resolveSignatureSrc(ev.firma_remision || ev.firma_logistica, 'firmas_remision');
         const firmaRemisionHtml = firmaRemisionSrc
             ? `<img src="${firmaRemisionSrc}" alt="" class="image-container">`
             : '';
@@ -517,10 +528,10 @@ export function buildEventReportHtml(
                         <table class="table table-sm" width="100%">
                             <tbody>
                                 <tr>
-                                    <td style="width: 100px;">
-                                        <img src="${logoSrc}" alt="logo" style="width: 250px; margin-top:-42px; margin-left: -16px; margin-right: -64px; margin-bottom: -16px; display: block;">
+                                    <td style="width: 34%; text-align: center;">
+                                        <img src="${logoSrc}" alt="logo" style="width: 210px; height: auto; display: block; margin: 0 auto;">
                                     </td>
-                                    <td style="width: 100px;">
+                                    <td style="width: 30%;">
                                         <div style="font-size: 10px;">
                                             Sobre la Mesa
                                             <address>
@@ -598,8 +609,8 @@ export function buildEventReportHtml(
                     </div>
                     <br><br>
                     <div class="row">
-                        <div class="col-12 text-right">
-                            <font size="4"><strong> Nombre y Firma #${safeNoCot}</strong></font>
+                        <div class="col-12 text-left">
+                            <font size="4"><strong>Nombre y Firma #${safeNoCot}</strong></font>
                             <br><br>
                             ${firmaRemisionHtml}
                         </div>
