@@ -9,7 +9,7 @@ import { QuoteRowType } from '../../../constants/quote_items';
 
 const execFileAsync = promisify(execFile);
 
-export type PdfReportMode = 'con-iva' | 'sin-iva' | 'logistica' | 'remision';
+export type PdfReportMode = 'con-iva' | 'sin-iva' | 'logistica' | 'remision' | 'faltantes';
 
 const SERVICE_FADED_PREFIXES = [
     'FLETE',
@@ -250,7 +250,9 @@ export function buildEventReportHtml(
     const replaceName = (fullName || '_').replace(/\s+/g, '_');
     const filename = mode === 'remision'
         ? `Remision-${ev.id}-${replaceName}-${fechaEventoClean}`
-        : `Cotizacion-${ev.id}-${replaceName}-${fechaEventoClean}`;
+        : mode === 'faltantes'
+            ? `Faltantes-${ev.id}-${replaceName}-${fechaEventoClean}`
+            : `Cotizacion-${ev.id}-${replaceName}-${fechaEventoClean}`;
 
     const safeNoCot = escapeHtml(noCotizacion);
     const safeFullName = escapeHtml(fullName || empresa);
@@ -601,6 +603,199 @@ export function buildEventReportHtml(
                             <br><br>
                             ${firmaRemisionHtml}
                         </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</body>
+</html>`;
+        return { html, filename };
+    }
+
+    // 2B. MODO FALTANTES / NOTA DE PÉRDIDA (faltantes.blade.php)
+    if (mode === 'faltantes') {
+        const lossItems = products.filter((p: any) => {
+            const qty = Number(p.cantidad) || 0;
+            const rec = Number(p.cantidad_recibida) || 0;
+            return qty - rec > 0;
+        });
+
+        const existDescuentoNP = lossItems.some((p: any) => Number(p.nota_descuento || 0) > 0);
+        const totalCols = existDescuentoNP ? 5 : 4;
+        let totalGlobalReposicion = 0;
+
+        // Agrupar por categoría respetando el orden de aparición
+        const groupedByCat: Array<{ catName: string; items: any[] }> = [];
+        const catMap = new Map<string, any[]>();
+        lossItems.forEach((p: any) => {
+            const catName = String(p.categoria || 'GENERAL').trim().toUpperCase();
+            if (!catMap.has(catName)) {
+                const arr: any[] = [];
+                catMap.set(catName, arr);
+                groupedByCat.push({ catName, items: arr });
+            }
+            catMap.get(catName)!.push(p);
+        });
+
+        const rowsHtml = groupedByCat.length === 0
+            ? `<tr><td colspan="${totalCols}" style="font-size: 11px; text-align: center; padding: 18px;">No se registran productos faltantes / pérdidas en esta cotización.</td></tr>`
+            : groupedByCat.map((group) => {
+                const headerRow = `
+                    <tr>
+                        <td colspan="${totalCols}" style="background-color: #D3D3D3; text-align: center; font-weight: bold; font-style: italic; font-size: 12px; padding: 8px;">
+                            ${escapeHtml(group.catName)}
+                        </td>
+                    </tr>
+                `;
+                const itemRows = group.items.map((item: any) => {
+                    const qty = Number(item.cantidad) || 0;
+                    const rec = Number(item.cantidad_recibida) || 0;
+                    const perdidas = Math.max(0, qty - rec);
+                    const precioRepo = Number(item.precio_reposicion) || 0;
+                    const notaDesc = Number(item.nota_descuento) || 0;
+                    const bruto = precioRepo * perdidas;
+                    const neto = notaDesc > 0 ? bruto - bruto * (notaDesc / 100) : bruto;
+                    totalGlobalReposicion += neto;
+
+                    const imgSrc = resolveProductImageSrc(item.imagen);
+                    const repoStr = precioRepo !== 0 ? `$${formatMoney(precioRepo)}` : '$0';
+
+                    return `
+                        <tr>
+                            <td style="font-size: 10px; width: 150px;">
+                                <img src="${imgSrc}" style="margin-top: 4px; object-fit: contain;" alt="" width="100" height="100">
+                                <br>Reposición c/u:<br>${repoStr}
+                            </td>
+                            <td style="font-size: 10px;">${escapeHtml(item.producto || '')}</td>
+                            <td style="font-size: 10px;">${perdidas}</td>
+                            ${existDescuentoNP ? `<td style="font-size: 10px;">${notaDesc}%</td>` : ''}
+                            <td style="font-size: 10px;">$${formatMoney(neto)}</td>
+                        </tr>
+                    `;
+                }).join('');
+                return headerRow + itemRows;
+            }).join('');
+
+        const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeHtml(filename)}</title>
+    <style>
+        @page { margin: 12mm; }
+        body, table, * {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #000;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        table { border-spacing: 0; border-collapse: collapse; width: 100%; }
+        td, th { border: 1px solid #f0f0f0; padding: 10px; vertical-align: middle; }
+        img { margin: 0.4em; }
+        h4 { font-size: 2.1em; margin: 4px 0 8px 0; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .mt-3 { margin-top: 2.5em; }
+        .no-print-bar {
+            position: sticky; top: 0; z-index: 999; background: #1e293b; color: #fff;
+            padding: 8px 16px; margin: -8px -8px 14px -8px;
+            display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+        }
+        .no-print-btn {
+            background: #2563eb; color: #fff; border: none; border-radius: 6px;
+            padding: 6px 14px; font-weight: bold; cursor: pointer; font-size: 12px;
+        }
+        @media print { .no-print-bar { display: none !important; } }
+    </style>
+</head>
+<body>
+    <div class="no-print-bar">
+        <span><strong>Nota de Pérdida / Faltantes #${safeNoCot}</strong> — ${safeFullName}</span>
+        <button class="no-print-btn" onclick="window.print()">Imprimir / Descargar PDF</button>
+    </div>
+    <div class="content-wrapper">
+        <section class="content">
+            <div class="container-fluid">
+                <div class="invoice p-3 mb-3">
+                    <table width="100%">
+                        <tbody>
+                            <tr>
+                                <td style="width: 30%; text-align: center;">
+                                    <img src="${logoSrc}" alt="logo" style="width: 210px; height: auto; display: block; margin: 0 auto;">
+                                </td>
+                                <td style="width: 20%; font-size: 10px;">
+                                    Sobre la Mesa
+                                    <address style="font-style: italic; margin: 4px 0 0 0;">
+                                        <strong>BNM191003N42</strong><br>
+                                        Zempoala #388<br>
+                                        Col. Narvarte Oriente<br>
+                                        Ciudad de México (MX)<br>
+                                        CP. 03023
+                                    </address>
+                                </td>
+                                <td style="width: 26%; font-size: 10px;">
+                                    <strong>${safeFullName}</strong><br>
+                                    ${safeEmpresa}
+                                    <address style="font-style: italic; margin: 4px 0 0 0;">
+                                        <b>Domicilio de Entrega</b> ${safeDomEntrega}<br>
+                                        <b>Domicilio de Recolección</b> ${safeDomReco}<br>
+                                        <b>Teléfono:</b> ${safeTel}<br>
+                                        <b>Email:</b> ${safeEmail}
+                                    </address>
+                                </td>
+                                <td style="width: 24%; font-size: 10px;">
+                                    <b>No. de Cotización</b>
+                                    <h4 class="font-weight-normal">#${safeNoCot}</h4>
+                                    <b>Fecha de Entrega:</b><br>${escapeHtml(fechaEntregaDesc)}<br>
+                                    <b>Fecha de Evento:</b><br>${escapeHtml(fechaEventoDesc)}<br>
+                                    <b>Fecha de Recolección:</b><br>${escapeHtml(fechaRecoDesc)}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" style="font-size: 10px;">
+                                    <b>FECHA DE LA COTIZACIÓN:</b><br>
+                                    ${escapeHtml(fechaCotDesc)}<br>
+                                    <b>TABLE SOLVER:</b><br>
+                                    ${safeAgent}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <br>
+
+                    <table width="100%">
+                        <thead>
+                            <tr>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Imagen</th>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Descripción</th>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Pérdidas</th>
+                                ${existDescuentoNP ? '<th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Descuento</th>' : ''}
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Total Reposición</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr>
+                                <td style="font-size: 10px;"></td>
+                                <td style="font-size: 10px;"></td>
+                                ${existDescuentoNP ? '<td style="font-size: 10px;"></td>' : ''}
+                                <td style="font-size: 10px; text-align: right; font-weight: bold;">Total con IVA:</td>
+                                <td style="font-size: 10px; font-weight: bold;">$${formatMoney(totalGlobalReposicion)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <div class="text-center mt-3" style="font-size: 16px;">
+                        Comentarios
+                    </div>
+                    <br><br><br>
+                    <div class="text-right" style="font-size: 16px;">
+                        <strong>Firma de Enterado #${safeNoCot}</strong>
                     </div>
                 </div>
             </div>
