@@ -180,7 +180,8 @@ function isFadedServiceProduct(categoria?: string, productoName?: string, catego
 export function buildEventReportHtml(
     detail: EventDetailResponse,
     mode: PdfReportMode = 'con-iva',
-    placesMap?: Map<string, string>
+    placesMap?: Map<string, string>,
+    activePolicies: string[] = []
 ): { html: string; filename: string } {
     const ev: any = detail.event || {};
     const products = detail.products || [];
@@ -839,6 +840,9 @@ export function buildEventReportHtml(
         label { font-size: 9px; }
         .heading { font-weight: bold; }
         .break { margin: 14px 0; }
+        .policies-section { page-break-before: always; break-before: page; }
+        .policy-html { font-size: 9px; line-height: 1.5; }
+        .policy-html p { margin: 0 0 6px 0; }
         .no-print-bar {
             position: sticky; top: 0; z-index: 999; background: #1e293b; color: #fff;
             padding: 8px 16px; margin: -20px -20px 16px -20px;
@@ -906,13 +910,19 @@ export function buildEventReportHtml(
                     </div>
                 </div>
 
-                <div>
-                    <br>
+                <div class="policies-section">
                     <div class="row text-center">
                         <div class="col-12">
-                            <span class="heading">Políticas Sobre la Mesa</span>
+                            <span class="heading" style="font-size: 11px;">Políticas Sobre la Mesa</span>
                         </div>
                     </div>
+                    ${activePolicies && activePolicies.length > 0
+                        ? activePolicies.map((polHtml) => `
+                            <div class="row text-left policy-html">
+                                <div class="col-12">${polHtml}</div>
+                            </div>
+                        `).join('')
+                        : `
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">CONFIRMACIÓN</label><br>
@@ -924,85 +934,24 @@ export function buildEventReportHtml(
                             *Los cambios en la cotización deben hacerse dos días antes del evento; de lo contrario, será imposible modificar la cotización.
                         </div>
                     </div>
-
                     <div class="break"></div>
-
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">FORMAS DE PAGO:</label><br>
                             Efectivo o transferencia.<br>
-                            Los datos para facturar son los siguientes:<br>
-                            Bienvenido a Nuestra Mesa SAS de CV<br>
-                            RFC: BNM191003N42<br>
-                            Banco: BBVA<br>
-                            Número de cuenta: 0114119266<br>
-                            CLABE INTERBANCARIA: 012180001141192661<br>
-                            *Por favor, envía el comprobante de pago con tu número de cotización al correo: <a href="mailto:contabilidad@sobrelamesa.mx">contabilidad@sobrelamesa.mx</a> y al correo de tu Table Solver para que este confirme de recibido; de lo contrario, se tomará como evento no liquidado.<br>
-                            *En caso de pago con cheque es indispensable hacerlo 5 días hábiles antes del evento; de lo contrario, se tomará como evento no liquidado.
+                            Bienvenido a Nuestra Mesa SAS de CV — RFC: BNM191003N42 — BBVA Cuenta: 0114119266 — CLABE: 012180001141192661.<br>
+                            *Por favor, envía el comprobante de pago con tu número de cotización a <a href="mailto:contabilidad@sobrelamesa.mx">contabilidad@sobrelamesa.mx</a> y a tu Table Solver.
                         </div>
                     </div>
-
                     <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label>
-                                Para realizar tu factura, por favor envía los siguientes datos:<br>
-                                Nombre RFC<br>
-                                Dirección con colonia<br>
-                                Código postal<br>
-                                Correo<br>
-                                Gastos generales o por definir<br>
-                                N° DE REFERENCIA BANCARIA PARA REALIZAR SU PAGO:
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label class="heading">NOTAS IMPORTANTES:</label><br>
-                            *Nuestros choferes y Table Solvers no están autorizados para recibir dinero. Los pagos en efectivo deben realizarse en nuestra oficina con el área de contabilidad ubicadas en Zempoala 388 Col. Narvarte, de Lunes a Viernes de 10:00-14:00 y de 15:00-18:00.<br>
-                            *El depósito en garantía se reembolsa a más tardar una semana después de la devolución del equipo (es importante contar con los datos bancarios para la devolución), una vez que el responsable de bodega haya revisado y confirmado el buen estado del mismo.<br>
-                            *Debido a la medición manual, puede llegar a haber una ligera diferencia entre el tamaño del artículo anterior y el real.<br>
-                            *Debido a la visualización y los efectos de iluminación, la configuración del monitor, etc., puede llegar a haber una pequeña diferencia de color aceptable; por favor, téngalo en cuenta.
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label class="heading">ENTREGA Y RECOLECCIÓN</label><br>
-                            *El cliente es el único responsable de la renta del equipo; en caso de que al momento de entregar este no se encuentre presente, puede asignar a una persona encargada para recibirlo sin perder la responsabilidad del mismo.<br>
-                            *Al momento de entrega del equipo, el cliente o un encargado designado por el mismo deberá encontrarse en el lugar del evento para recibir el equipo, contarlo, revisarlo y firmar la orden de trabajo, escribiendo abajo de la firma la siguiente frase: "Recibo equipo limpio, completo y en buen estado"; de lo contrario, no se podrá dejar el equipo.<br>
-                            *El personal no está autorizado a mover, limpiar o cargar cosas ajenas al equipo de Sobre la Mesa; si el cliente requiere algún movimiento será bajo su responsabilidad.<br>
-                            *Montajes y desmontajes en días festivos causan un incremento del 20% en el costo de flete.<br>
-                            *Horarios de entrega y recolección deberán coordinarse directamente con su Table Solver, nunca con los choferes.<br>
-                            *Es responsabilidad del cliente revisar que el equipo se encuentre completo, limpio y en buen estado al recibirlo; en caso de existir alguna discrepancia debe notificarlo a su Table Solver. Después de la entrega, NO NOS HACEMOS RESPONSABLES por faltantes o roturas y el equipo deberá ser cubierto en su costo de reposición marcado en esta cotización.<br>
-                            *El horario de entrega y recolección de equipo en nuestra bodega es de Lunes a Viernes de 10:00 a 14:00 y de 15:00 a 17:30 hrs., y el horario sabatino es de 10:00 a 13:00 hrs.<br>
-                            *Se considera como HORARIO EXTRAORDINARIO: Antes de las 9:00 am o después de las 18:00 hrs. O si se requiere un rango específico, la entrega o recolección del equipo tendrá un costo adicional. Para poder recoger el equipo en bodega es necesario enviar comprobante de domicilio no mayor a tres meses y su identificación oficial a su Table Solver; de lo contrario, no se podrá rentar el equipo.<br>
-                            *En caso de requerir la entrega del equipo un día antes del evento, será en horario abierto.<br>
-                            *En caso de que el cliente no reciba o devuelva el equipo en horarios pactados, se deberá pagar flete y renta adicional.<br>
-                            *Por higiene, se deberá devolver el equipo limpio para desinfección; en caso de no devolver el equipo limpio, se deberá pagar lavado.<br>
-                            *El cliente se hace responsable al 100% de los daños causados al equipo alquilado, así como pérdidas causadas al equipo de Sobre la Mesa.<br>
-                            *En caso de manchar o dañar la mantelería con cera, quemaduras, papel china, etc., esta se tomará como pérdida y deberá pagarse al precio mencionado en la cotización como Reposición.<br>
-                            *En cuanto a la renta de mobiliario, es responsabilidad del cliente resguardar el equipo en caso de lluvia.<br>
-                            *En caso de que el lugar de entrega no tenga accesos amplios, haya más de 20 metros del lugar de descarga al lugar de entrega, no cuente con elevador o se tengan que subir o bajar pisos por escaleras, se tomará como maniobra y tendrá un costo adicional.<br>
-                            *Nuestro personal no está autorizado para esperar más de 15 minutos para proceder a la entrega o recolección del equipo; la fracción u hora adicional de espera tendrá un costo adicional de $250 pesos.<br>
-                            *Serán causantes de penalización los montajes y desmontajes que no se realicen en los términos acordados con el cliente o en los que no se dé acceso para la entrega o recolección del mobiliario en horario y día pactado.
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">Plazo de pago:</label><br>
                             50% al inicio y 5 días antes del evento.
                         </div>
                     </div>
+                        `
+                    }
 
                     <div class="container-signature">
                         <div>
