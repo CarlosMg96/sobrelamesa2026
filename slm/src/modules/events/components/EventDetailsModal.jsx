@@ -5,7 +5,7 @@ import { showToast } from '../../../shared/utils/alerts';
 import '../styles/eventModals.css';
 
 const formatCurrency = (val) =>
-  `$ ${Number(val || 0).toLocaleString('es-MX', {
+  `$${Number(val || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -29,7 +29,17 @@ const formatDateES = (dateStr) => {
   }
 };
 
-export default function EventDetailsModal({ event, userRole, onClose, onEdit }) {
+const formatTimeES = (timeStr) => {
+  if (!timeStr) return '';
+  const clean = String(timeStr).trim().slice(0, 5);
+  const [hStr, mStr] = clean.split(':');
+  const h = Number(hStr);
+  if (isNaN(h)) return clean;
+  const suffix = h >= 12 ? 'p. m.' : 'a. m.';
+  return `a las ${String(h).padStart(2, '0')}:${mStr || '00'} ${suffix}`;
+};
+
+export default function EventDetailsModal({ event, userRole, onClose }) {
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState(null);
   const [showSinIva, setShowSinIva] = useState(false);
@@ -68,18 +78,26 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
     return rows;
   }, [products, contents]);
 
-  const logisticsUrl = useMemo(() => {
+  const { quoteUrl, logisticsUrl } = useMemo(() => {
     const tracking = evt?.url_seguimiento || '';
-    if (!tracking) return '';
-    try {
-      const parsed = new URL(tracking);
-      const token = parsed.pathname.split('/').filter(Boolean).pop();
-      return token ? `https://sobre-la-mesa.com/orden_logistica/${token}` : '';
-    } catch {
-      const token = tracking.split('/').filter(Boolean).pop();
-      return token ? `https://sobre-la-mesa.com/orden_logistica/${token}` : '';
+    const fallbackToken = evt?.id ? btoa(String(evt.id)) : '';
+    let token = fallbackToken;
+    if (tracking) {
+      try {
+        const parsed = new URL(tracking);
+        token = parsed.pathname.split('/').filter(Boolean).pop() || fallbackToken;
+      } catch {
+        token = tracking.split('/').filter(Boolean).pop() || fallbackToken;
+      }
     }
-  }, [evt?.url_seguimiento]);
+    const baseQuote = tracking || (token ? `${window.location.origin}/cotizacion/${token}` : '');
+    const baseLogistics = token
+      ? (tracking.includes('/cotizacion/')
+          ? tracking.replace('/cotizacion/', '/orden_logistica/')
+          : `${window.location.origin}/orden_logistica/${token}`)
+      : '';
+    return { quoteUrl: baseQuote, logisticsUrl: baseLogistics };
+  }, [evt?.id, evt?.url_seguimiento]);
 
   const totals = useMemo(() => {
     let subtotal = 0;
@@ -111,14 +129,14 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
       ? Math.max(0, subtotalSinDesc - costoServicios) * 0.35
       : 0;
 
-    const baseConIva = subtotal - discountAmount;
+    const baseConIva = Math.max(0, subtotal - discountAmount);
     const subtotalSinIva = baseConIva / 1.16;
     const ivaAmount = baseConIva - subtotalSinIva;
     const totalConIva = baseConIva + depositAmount;
     const totalSinIva = subtotalSinIva + depositAmount;
 
     return {
-      subtotal,
+      subtotal: baseConIva,
       subtotalSinIva,
       discountPct,
       discountAmount,
@@ -145,6 +163,24 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
   const isStaff = Number(userRole) === 5;
   const estatusNum = Number(evt?.estatus);
   const canShowRemision = estatusNum === 2 || estatusNum === 3 || estatusNum === 6;
+  const folioPadded = String(evt.id || '').padStart(7, '0');
+
+  const handleSendWhatsApp = () => {
+    const phone = String(evt.num_tel || '').replace(/\D/g, '');
+    const clientName = evt.cliente || 'Estimado cliente';
+    const msg = `Buen día ${clientName}, anexamos la cotización con #${folioPadded} mediante la URL: ${quoteUrl} en conjunto de las políticas https://sobre-la-mesa.com/web_politicas para su revisión y aprobación. Saludos`;
+    const waUrl = phone
+      ? `https://wa.me/${phone.length === 10 ? '52' + phone : phone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendEmail = () => {
+    const to = evt.email || '';
+    const subject = `Cotización #${folioPadded} - Sobre La Mesa`;
+    const body = `Buen día ${evt.cliente || ''},\n\nAnexamos la cotización #${folioPadded} en la siguiente liga:\n${quoteUrl}\n\nPolíticas:\nhttps://sobre-la-mesa.com/web_politicas\n\nSaludos.`;
+    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
 
   return (
     <div
@@ -154,22 +190,17 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div className="modal-content shadow-lg slm-event-modal-content">
-          <div className="modal-header slm-event-modal-header">
-            <div>
-              <h5 className="modal-title fw-bold mb-0">
-                <i className="bi bi-file-earmark-text text-primary me-2"></i>
-                Detalles No. de Evento: CO-00{evt.id}
-              </h5>
-              <small className="text-muted">
-                Fecha de Cotización: {formatDateES(evt.fecha_cotizacion)}
-              </small>
-            </div>
-            <button type="button" className="btn-close" onClick={onClose}></button>
+      <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style={{ maxWidth: '920px' }}>
+        <div className="modal-content shadow-lg slm-event-modal-content border-0" style={{ borderRadius: '14px' }}>
+          {/* Header idéntico al legacy */}
+          <div className="modal-header slm-event-modal-header py-3 px-4">
+            <h6 className="modal-title fw-semibold mb-0" style={{ fontSize: '0.98rem' }}>
+              Detalles No. de Evento: {folioPadded}
+            </h6>
+            <button type="button" className="btn-close" onClick={onClose} aria-label="Cerrar"></button>
           </div>
 
-          <div className="modal-body p-4">
+          <div className="modal-body px-4 py-3">
             {loading ? (
               <div className="text-center py-5">
                 <div className="spinner-border text-primary" role="status"></div>
@@ -177,161 +208,104 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
               </div>
             ) : (
               <>
-                {/* URLs de seguimiento */}
-                <div className="row g-3 mb-4">
-                  {!isStaff && (
-                    <div className="col-md-6">
-                      <label className="form-label small fw-bold text-muted mb-1">
-                        URL de Cotización
-                      </label>
-                      <div className="input-group input-group-sm">
-                        <input
-                          type="text"
-                          className="form-control"
-                          readOnly
-                          value={evt.url_seguimiento || 'Sin URL generada'}
-                        />
-                        {evt.url_seguimiento && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-outline-primary"
-                              title="Copiar URL"
-                              onClick={() => handleCopy(evt.url_seguimiento, 'URL de cotización')}
-                            >
-                              <i className="bi bi-clipboard"></i>
-                            </button>
-                            <a
-                              href={evt.url_seguimiento}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn-outline-secondary"
-                              title="Abrir enlace"
-                            >
-                              <i className="bi bi-box-arrow-up-right"></i>
-                            </a>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className={isStaff ? 'col-12' : 'col-md-6'}>
-                    <label className="form-label small fw-bold text-muted mb-1">
-                      URL de Orden de Logística
+                {/* URLs apiladas (idéntico al screenshot) */}
+                {!isStaff && (
+                  <div className="mb-2">
+                    <label className="form-label mb-1 text-muted" style={{ fontSize: '0.78rem' }}>
+                      URL de Cotización
                     </label>
-                    <div className="input-group input-group-sm">
-                      <input
-                        type="text"
-                        className="form-control"
-                        readOnly
-                        value={logisticsUrl || 'Sin URL generada'}
-                      />
-                      {logisticsUrl && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-outline-primary"
-                            title="Copiar URL logística"
-                            onClick={() => handleCopy(logisticsUrl, 'URL de logística')}
-                          >
-                            <i className="bi bi-clipboard"></i>
-                          </button>
-                          <a
-                            href={logisticsUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn btn-outline-secondary"
-                            title="Abrir enlace"
-                          >
-                            <i className="bi bi-box-arrow-up-right"></i>
-                          </a>
-                        </>
-                      )}
-                    </div>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      style={{ cursor: 'pointer', fontSize: '0.8rem' }}
+                      readOnly
+                      value={quoteUrl || 'Sin URL generada'}
+                      title="Clic para copiar URL de cotización"
+                      onClick={() => handleCopy(quoteUrl, 'URL de cotización')}
+                    />
+                  </div>
+                )}
+
+                <div className="mb-4">
+                  <label className="form-label mb-1 text-muted" style={{ fontSize: '0.78rem' }}>
+                    URL de Orden de Logística
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    style={{ cursor: 'pointer', fontSize: '0.8rem' }}
+                    readOnly
+                    value={logisticsUrl || 'Sin URL generada'}
+                    title="Clic para copiar URL de logística"
+                    onClick={() => handleCopy(logisticsUrl, 'URL de logística')}
+                  />
+                </div>
+
+                {/* Título y Fecha de Cotización */}
+                <div className="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-2">
+                  <h5 className="fw-semibold mb-0">Detalle de la Cotización</h5>
+                  <div className="fw-semibold" style={{ fontSize: '0.95rem' }}>
+                    Fecha de Cotización: {formatDateES(evt.fecha_cotizacion)}
                   </div>
                 </div>
 
-                {/* Datos de Cliente y Fechas */}
-                <div className="row g-3 mb-4">
+                {/* Bloque de 2 columnas sin bordes (idéntico al legacy) */}
+                <div className="row g-3 mb-4" style={{ fontSize: '0.82rem', lineHeight: 1.55 }}>
                   <div className="col-md-6">
-                    <div className="slm-event-subcard h-100">
-                      <h6 className="fw-bold text-primary mb-2">
-                        <i className="bi bi-person-badge me-2"></i>Cliente y Domicilios
-                      </h6>
-                      <div className="small">
-                        <div className="fw-bold text-uppercase">{evt.empresa || evt.cliente || 'N/A'}</div>
-                        <div className="mb-2">{evt.cliente || 'N/A'}</div>
-                        <hr className="my-2 opacity-25" />
-                        <div className="mb-1">
-                          <strong>Dirección Entrega:</strong> {evt.domicilio_entrega || 'N/A'}
-                        </div>
-                        <div className="mb-1">
-                          <strong>Dirección Recolección:</strong>{' '}
-                          {evt.domicilio_recoleccion || evt.domicilio_entrega || 'N/A'}
-                        </div>
-                        <div className="mb-1">
-                          <strong>Teléfono:</strong> {evt.num_tel || '-'}
-                        </div>
-                        <div>
-                          <strong>Email:</strong> {evt.email || '-'}
-                        </div>
-                      </div>
+                    <div>{evt.cliente || 'N/A'}</div>
+                    {evt.empresa && (
+                      <div className="fw-bold text-uppercase mb-2">{evt.empresa}</div>
+                    )}
+                    <div className="mt-2">
+                      <strong>Dirección Entrega:</strong> {evt.domicilio_entrega || 'N/A'}
+                    </div>
+                    <div>
+                      <strong>Dirección Recolección:</strong>{' '}
+                      {evt.domicilio_recoleccion || evt.domicilio_entrega || 'N/A'}
+                    </div>
+                    <div>
+                      <strong>Teléfono:</strong> {evt.num_tel || ''}
+                    </div>
+                    <div>
+                      <strong>Email:</strong> {evt.email || ''}
                     </div>
                   </div>
 
                   <div className="col-md-6">
-                    <div className="slm-event-subcard h-100">
-                      <h6 className="fw-bold text-primary mb-2">
-                        <i className="bi bi-calendar-event me-2"></i>Logística y Datos Generales
-                      </h6>
-                      <div className="small">
-                        <div className="mb-1">
-                          <strong>Table Solver:</strong> {evt.agente || 'Desconocido'}
-                        </div>
-                        <div className="mb-1">
-                          <strong>Tipo de Evento:</strong> {evt.tipo_evento_nombre || '-'} |{' '}
-                          <strong>Personas:</strong> {evt.no_personas || 0}
-                        </div>
-                        <hr className="my-2 opacity-25" />
-                        <div className="mb-1">
-                          <strong>Fecha del Evento:</strong>{' '}
-                          <span className="text-capitalize">{formatDateES(evt.fecha_evento)}</span>{' '}
-                          {evt.hora_evento ? `(${String(evt.hora_evento).slice(0, 5)})` : ''}
-                        </div>
-                        <div className="mb-1">
-                          <strong>Entrega:</strong>{' '}
-                          <span className="text-capitalize">{formatDateES(evt.fecha_entrega)}</span>{' '}
-                          {evt.hora_entrega ? `(${String(evt.hora_entrega).slice(0, 5)})` : ''}
-                        </div>
-                        <div>
-                          <strong>Recolección:</strong>{' '}
-                          <span className="text-capitalize">{formatDateES(evt.fecha_recoleccion)}</span>{' '}
-                          {evt.hora_recoleccion ? `(${String(evt.hora_recoleccion).slice(0, 5)})` : ''}
-                        </div>
-                      </div>
+                    <div className="fw-bold mb-2">No. de Cotización #{folioPadded}</div>
+                    <div>
+                      <strong>Fecha de Evento:</strong> {formatDateES(evt.fecha_evento)}
+                    </div>
+                    <div>
+                      <strong>Fecha de Entrega:</strong> {formatDateES(evt.fecha_entrega)}{' '}
+                      {formatTimeES(evt.hora_entrega)}
+                    </div>
+                    <div>
+                      <strong>Fecha de Recolección:</strong> {formatDateES(evt.fecha_recoleccion)}{' '}
+                      {formatTimeES(evt.hora_recoleccion)}
                     </div>
                   </div>
                 </div>
 
-                {/* Tabla de Productos */}
+                {/* Tabla de Productos con Imagen + Reposición + Medidas + Permanencia */}
                 <div className="table-responsive mb-4">
-                  <table className="table table-striped slm-event-modal-table mb-0">
+                  <table className="table table-striped align-middle slm-event-modal-table mb-0" style={{ fontSize: '0.8rem' }}>
                     <thead>
                       <tr>
-                        <th>Clave</th>
+                        <th style={{ width: '115px' }}>Imagen</th>
                         <th>Descripción</th>
-                        <th className="text-center">Cantidad</th>
-                        <th className="text-end">Precio</th>
-                        <th className="text-center">Días</th>
-                        <th className="text-center">Desc.</th>
-                        <th className="text-end">Subtotal</th>
+                        <th className="text-center" style={{ width: '72px' }}>Cantidad</th>
+                        <th className="text-center" style={{ width: '90px' }}>Permanencia</th>
+                        <th className="text-end" style={{ width: '85px' }}>Precio</th>
+                        <th className="text-center" style={{ width: '55px' }}>Días</th>
+                        <th className="text-center" style={{ width: '78px' }}>Descuento</th>
+                        <th className="text-end" style={{ width: '95px' }}>Subtotal</th>
                       </tr>
                     </thead>
                     <tbody>
                       {unifiedRows.length === 0 ? (
                         <tr>
-                          <td colSpan="7" className="text-center text-muted py-4">
+                          <td colSpan="8" className="text-center text-muted py-4">
                             Esta cotización no tiene productos registrados.
                           </td>
                         </tr>
@@ -342,18 +316,13 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
                             return (
                               <tr key={`c-${row.id || idx}`}>
                                 <td
-                                  colSpan="7"
+                                  colSpan="8"
                                   className={
                                     isSection
-                                      ? 'fw-bold text-primary text-uppercase py-2'
+                                      ? 'fw-bold text-uppercase fst-italic py-2'
                                       : 'fst-italic text-muted py-2'
                                   }
                                 >
-                                  {isSection ? (
-                                    <i className="bi bi-bookmark-fill me-2"></i>
-                                  ) : (
-                                    <i className="bi bi-sticky me-2"></i>
-                                  )}
                                   {row.content_seccion}
                                 </td>
                               </tr>
@@ -364,26 +333,50 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
                           const unitPrice = Number(row.precio_producto) || 0;
                           const displayPrice = showSinIva ? unitPrice / 1.16 : unitPrice;
                           const days = Number(row.dias) || 1;
+                          const permanencia = Number(row.permanencia) || 1;
                           const disc = Number(row.descuento) || 0;
                           const lineGross = qty * displayPrice * days;
                           const lineTotal = disc > 0 ? lineGross - lineGross * (disc / 100) : lineGross;
+                          const reposicion = Number(row.precio_reposicion) || 0;
+                          const imgSrc = row.imagen
+                            ? `https://sobre-la-mesa.com/images/productos/${row.imagen}`
+                            : 'https://sobre-la-mesa.com/images/productos/default_vacio-min.png';
 
                           return (
                             <tr key={`p-${row.id || idx}`}>
-                              <td className="text-muted">{row.clave || '-'}</td>
-                              <td>
-                                <div className="fw-semibold">{row.producto || '-'}</div>
-                                {row.medidas && (
-                                  <div className="text-muted" style={{ fontSize: '0.75rem' }}>
-                                    {row.medidas}
+                              <td className="py-3">
+                                <img
+                                  src={imgSrc}
+                                  alt={row.producto || 'Producto'}
+                                  className="rounded border bg-white d-block mb-1"
+                                  style={{ width: '76px', height: '76px', objectFit: 'contain' }}
+                                  onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = 'https://placehold.co/76x76?text=SLM';
+                                  }}
+                                />
+                                {reposicion > 0 && (
+                                  <div style={{ fontSize: '0.7rem', lineHeight: 1.25 }}>
+                                    <div className="fw-semibold">Reposición c/u:</div>
+                                    <div>{formatCurrency(reposicion)}</div>
                                   </div>
                                 )}
                               </td>
-                              <td className="text-center fw-semibold">{qty}</td>
-                              <td className="text-end">{formatCurrency(displayPrice)}</td>
-                              <td className="text-center">{days}</td>
-                              <td className="text-center">{disc > 0 ? `${disc}%` : '-'}</td>
-                              <td className="text-end fw-semibold">{formatCurrency(lineTotal)}</td>
+                              <td className="align-top py-3">
+                                <div className="fw-medium text-uppercase mb-2">{row.producto || '-'}</div>
+                                {row.medidas && row.medidas !== '0' && (
+                                  <div style={{ fontSize: '0.75rem' }}>
+                                    <div className="fw-bold">Medidas:</div>
+                                    <div>{row.medidas}</div>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="text-center align-top py-3">{qty}</td>
+                              <td className="text-center align-top py-3">{permanencia}</td>
+                              <td className="text-end align-top py-3">{formatCurrency(displayPrice)}</td>
+                              <td className="text-center align-top py-3">{days}</td>
+                              <td className="text-center align-top py-3">{disc}</td>
+                              <td className="text-end align-top py-3">{formatCurrency(lineTotal)}</td>
                             </tr>
                           );
                         })
@@ -392,122 +385,131 @@ export default function EventDetailsModal({ event, userRole, onClose, onEdit }) 
                   </table>
                 </div>
 
-                {/* Totales */}
+                {/* Totales (alineados a la derecha, idéntico al screenshot) */}
                 {!isStaff && (
-                  <div className="row justify-content-end">
+                  <div className="row justify-content-end mb-4">
                     <div className="col-md-6">
-                      <div className="slm-event-subcard">
-                        <div className="d-flex justify-content-between align-items-center mb-3">
-                          <h6 className="fw-bold mb-0">Totales</h6>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary rounded-pill px-3"
-                            onClick={() => setShowSinIva((prev) => !prev)}
-                          >
-                            <i className="bi bi-arrow-left-right me-1"></i>
-                            {showSinIva ? 'Ver con IVA' : 'Ver sin IVA'}
-                          </button>
-                        </div>
-
-                        <table className="table table-borderless table-sm slm-event-modal-table mb-0">
-                          <tbody>
-                            <tr>
-                              <td className="text-muted">Subtotal:</td>
-                              <td className="text-end fw-semibold">
-                                {formatCurrency(showSinIva ? totals.subtotalSinIva : totals.subtotal)}
-                              </td>
-                            </tr>
-                            {totals.discountPct > 0 && (
-                              <tr>
-                                <td className="text-muted">Descuento ({totals.discountPct}%):</td>
-                                <td className="text-end text-danger fw-semibold">
-                                  - {formatCurrency(totals.discountAmount)}
-                                </td>
-                              </tr>
-                            )}
-                            {!showSinIva && (
-                              <tr>
-                                <td className="text-muted">IVA (incluido 16%):</td>
-                                <td className="text-end">{formatCurrency(totals.ivaAmount)}</td>
-                              </tr>
-                            )}
-                            <tr>
-                              <td className="text-muted">Depósito en Garantía (35%):</td>
-                              <td className="text-end fw-semibold">
-                                {totals.hasDeposit ? formatCurrency(totals.depositAmount) : 'Sin depósito'}
-                              </td>
-                            </tr>
-                            <tr className="border-top">
-                              <td className="fw-bold pt-2 fs-6">Total:</td>
-                              <td className="text-end fw-bold pt-2 fs-6 text-primary">
-                                {formatCurrency(showSinIva ? totals.totalSinIva : totals.totalConIva)}
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="fw-semibold" style={{ fontSize: '0.9rem' }}>Totales</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary rounded-pill px-3 py-0"
+                          style={{ fontSize: '0.75rem' }}
+                          onClick={() => setShowSinIva((prev) => !prev)}
+                        >
+                          <i className="bi bi-arrow-left-right me-1"></i>
+                          {showSinIva ? 'Ver con IVA' : 'Ver sin IVA'}
+                        </button>
                       </div>
+
+                      <table className="table table-sm slm-event-modal-table mb-0" style={{ fontSize: '0.82rem' }}>
+                        <tbody>
+                          <tr>
+                            <td className="fw-bold py-2">
+                              {showSinIva ? 'Subtotal (sin IVA):' : 'Total con IVA:'}
+                            </td>
+                            <td className="text-start py-2">
+                              {formatCurrency(showSinIva ? totals.subtotalSinIva : totals.subtotal)}
+                            </td>
+                          </tr>
+                          {totals.discountPct > 0 && (
+                            <tr>
+                              <td className="fw-bold py-2">Descuento ({totals.discountPct}%):</td>
+                              <td className="text-start text-danger py-2">
+                                -{formatCurrency(totals.discountAmount)}
+                              </td>
+                            </tr>
+                          )}
+                          {!showSinIva && (
+                            <tr>
+                              <td className="fw-bold py-2">IVA:</td>
+                              <td className="text-start py-2">{formatCurrency(totals.ivaAmount)}</td>
+                            </tr>
+                          )}
+                          {totals.hasDeposit && (
+                            <tr>
+                              <td className="fw-bold py-2">Depósito en garantía:</td>
+                              <td className="text-start py-2">{formatCurrency(totals.depositAmount)}</td>
+                            </tr>
+                          )}
+                          <tr>
+                            <td className="fw-bold py-2">Total:</td>
+                            <td className="text-start fw-semibold py-2">
+                              {formatCurrency(showSinIva ? totals.totalSinIva : totals.totalConIva)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 )}
+
+                {/* Fila de botones de acción pill (idéntico al screenshot) */}
+                <div className="d-flex flex-wrap justify-content-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                    onClick={() => openEventPdfById(evt.id, showSinIva ? 'sin-iva' : 'con-iva')}
+                  >
+                    <i className="bi bi-printer me-1"></i> Imprimir
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm rounded-pill px-3"
+                    onClick={handleSendEmail}
+                  >
+                    <i className="bi bi-envelope-fill me-1"></i> Enviar Correo
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm rounded-pill px-3"
+                    onClick={handleSendWhatsApp}
+                  >
+                    <i className="bi bi-whatsapp me-1"></i> Enviar WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm rounded-pill px-3"
+                    onClick={() => openEventPdfById(evt.id, 'con-iva')}
+                  >
+                    <i className="bi bi-download me-1"></i> Generar PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm rounded-pill px-3"
+                    onClick={() => openEventPdfById(evt.id, 'sin-iva')}
+                  >
+                    <i className="bi bi-download me-1"></i> Generar PDF sin IVA
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm rounded-pill px-3"
+                    onClick={() => openEventPdfById(evt.id, 'logistica')}
+                  >
+                    <i className="bi bi-download me-1"></i> Generar PDF de logística
+                  </button>
+                  {canShowRemision && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm rounded-pill px-3"
+                      onClick={() => openEventPdfById(evt.id, 'remision')}
+                    >
+                      <i className="bi bi-download me-1"></i> Generar PDF Remisión
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </div>
 
-          <div className="modal-footer slm-event-modal-footer d-flex justify-content-between flex-wrap gap-2">
-            <div className="d-flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-outline-primary btn-sm rounded-pill px-3"
-                onClick={() => openEventPdfById(evt.id, 'con-iva')}
-              >
-                <i className="bi bi-file-earmark-pdf me-1"></i> PDF Con IVA
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm rounded-pill px-3"
-                onClick={() => openEventPdfById(evt.id, 'sin-iva')}
-              >
-                <i className="bi bi-file-earmark-pdf me-1"></i> PDF Sin IVA
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-info btn-sm rounded-pill px-3"
-                onClick={() => openEventPdfById(evt.id, 'logistica')}
-              >
-                <i className="bi bi-truck me-1"></i> Orden Logística
-              </button>
-              {canShowRemision && (
-                <button
-                  type="button"
-                  className="btn btn-outline-success btn-sm rounded-pill px-3"
-                  onClick={() => openEventPdfById(evt.id, 'remision')}
-                >
-                  <i className="bi bi-receipt me-1"></i> Remisión
-                </button>
-              )}
-            </div>
-
-            <div className="d-flex gap-2">
-              {!isStaff && onEdit && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm rounded-pill px-4"
-                  onClick={() => {
-                    onClose();
-                    onEdit(evt.id);
-                  }}
-                >
-                  <i className="bi bi-pencil me-1"></i> Editar
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm rounded-pill px-4"
-                onClick={onClose}
-              >
-                Cerrar
-              </button>
-            </div>
+          <div className="modal-footer slm-event-modal-footer py-2 px-4">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm rounded-pill px-4"
+              onClick={onClose}
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       </div>
