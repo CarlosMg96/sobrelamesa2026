@@ -881,6 +881,9 @@ export function getEventPdfUrl(eventId, mode = 'con-iva', cacheBust = '') {
     if (mode === 'remision' || mode === 'remission') {
         return `${API_BASE_URL}/events/pdf/remision/${eventId}${suffix}`;
     }
+    if (mode === 'faltantes' || mode === 'loss-note' || mode === 'loss_note') {
+        return `${API_BASE_URL}/events/pdf/faltantes/${eventId}${suffix}`;
+    }
     return `${API_BASE_URL}/events/pdf/${eventId}${suffix}`;
 }
 

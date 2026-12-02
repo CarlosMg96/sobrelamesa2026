@@ -1,5 +1,18 @@
 import { EventRepository, EventQueryParams } from "../respository/event.repository";
-import { Event, EventDetailResponse, CatalogsResponse, SaveQuoteDTO, CreateQuickClientDTO, CreateQuickCompanyDTO, CreateQuickPlaceDTO } from "../interfaces/event";
+import {
+    Event,
+    EventDetailResponse,
+    CatalogsResponse,
+    SaveQuoteDTO,
+    CreateQuickClientDTO,
+    CreateQuickCompanyDTO,
+    CreateQuickPlaceDTO,
+    LossNoteResponse,
+    EventPaymentsResponse,
+    ChangePaymentStatusDTO,
+    AddPaymentDTO,
+    UpdatePaymentConfigDTO
+} from "../interfaces/event";
 
 export class EventService {
     constructor(private readonly repo: EventRepository) { }
@@ -84,5 +97,65 @@ export class EventService {
 
     async authorizeStockProduct(password: string): Promise<{ authorized: boolean; message: string }> {
         return await this.repo.authorizeStockProduct(password);
+    }
+
+    async deleteComment(commentId: number): Promise<boolean> {
+        return await this.repo.deleteComment(commentId);
+    }
+
+    async authorizeEvent(eventId: number, userName: string): Promise<Event | null> {
+        return await this.repo.authorizeEvent(eventId, userName);
+    }
+
+    async confirmEvent(eventId: number, userName: string): Promise<{ ok: boolean; error?: string; message: string; event?: Event | null }> {
+        return await this.repo.confirmEvent(eventId, userName);
+    }
+
+    async cancelEvent(eventId: number, userName: string): Promise<Event | null> {
+        return await this.repo.cancelEvent(eventId, userName);
+    }
+
+    async uncancelEvent(eventId: number, userName: string): Promise<Event | null> {
+        return await this.repo.uncancelEvent(eventId, userName);
+    }
+
+    async duplicateEvent(eventId: number, userName: string): Promise<Event | null> {
+        return await this.repo.duplicateEvent(eventId, userName);
+    }
+
+    async completeEvent(eventId: number, userName: string): Promise<{ event: Event; details: any[] } | null> {
+        return await this.repo.completeEvent(eventId, userName);
+    }
+
+    async changeDeliveryStatus(eventId: number, statusEntrega: number, userName: string): Promise<Event | null> {
+        return await this.repo.changeDeliveryStatus(eventId, statusEntrega, userName);
+    }
+
+    async getLossNote(eventId: number): Promise<LossNoteResponse | null> {
+        return await this.repo.getLossNote(eventId);
+    }
+
+    async updateQuantityReceived(eventId: number, productoId: number, cantidadRecibida: number, detalleId?: number): Promise<{ affectedRows: number }> {
+        return await this.repo.updateQuantityReceived(eventId, productoId, cantidadRecibida, detalleId);
+    }
+
+    async getEventPayments(eventId: number): Promise<EventPaymentsResponse | null> {
+        return await this.repo.getEventPayments(eventId);
+    }
+
+    async changePaymentStatus(eventId: number, dto: ChangePaymentStatusDTO, userId: number, userName: string): Promise<{ message: string; status_pago?: number; status_deposito?: number }> {
+        return await this.repo.changePaymentStatus(eventId, dto, userId, userName);
+    }
+
+    async updatePaymentConfig(eventId: number, dto: UpdatePaymentConfigDTO, userName: string): Promise<Event | null> {
+        return await this.repo.updatePaymentConfig(eventId, dto, userName);
+    }
+
+    async addPayment(dto: AddPaymentDTO, userId: number): Promise<any> {
+        return await this.repo.addPayment(dto, userId);
+    }
+
+    async deleteIncome(ingresoId: number, userId: number): Promise<{ ok: boolean; message: string; ingreso?: any }> {
+        return await this.repo.deleteIncome(ingresoId, userId);
     }
 }

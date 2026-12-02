@@ -9,7 +9,7 @@ import { QuoteRowType } from '../../../constants/quote_items';
 
 const execFileAsync = promisify(execFile);
 
-export type PdfReportMode = 'con-iva' | 'sin-iva' | 'logistica' | 'remision';
+export type PdfReportMode = 'con-iva' | 'sin-iva' | 'logistica' | 'remision' | 'faltantes';
 
 const SERVICE_FADED_PREFIXES = [
     'FLETE',
@@ -117,14 +117,25 @@ function resolveProductImageSrc(imagen?: string): string {
     return `https://sobre-la-mesa.com/images/productos/${encodeURIComponent(imagen)}`;
 }
 
-function resolveSignatureSrc(firma?: string, folder: 'firmas' | 'firmas_logistica' = 'firmas'): string {
+function resolveSignatureSrc(firma?: string, folder: 'firmas' | 'firmas_logistica' | 'firmas_remision' = 'firmas'): string {
     if (!firma || firma === 'default.png') return '';
+    const uploadRoots = [
+        path.resolve(__dirname, '../../../../uploads', folder, firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas_remision', firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas_logistica', firma),
+        path.resolve(__dirname, '../../../../uploads', 'firmas', firma),
+    ];
+    for (const upPath of uploadRoots) {
+        const uri = fileToDataUri(upPath);
+        if (uri) return uri;
+    }
     for (const root of LOCAL_IMAGE_ROOTS) {
         const localSig = path.join(root, 'images', folder, firma);
         const uri = fileToDataUri(localSig);
         if (uri) return uri;
     }
-    return `https://sobre-la-mesa.com/images/${folder}/${encodeURIComponent(firma)}`;
+    const remoteFolder = folder === 'firmas_remision' ? 'firmas_logistica' : folder;
+    return `https://sobre-la-mesa.com/images/${remoteFolder}/${encodeURIComponent(firma)}`;
 }
 
 function escapeHtml(value: unknown): string {
@@ -180,7 +191,8 @@ function isFadedServiceProduct(categoria?: string, productoName?: string, catego
 export function buildEventReportHtml(
     detail: EventDetailResponse,
     mode: PdfReportMode = 'con-iva',
-    placesMap?: Map<string, string>
+    placesMap?: Map<string, string>,
+    activePolicies: string[] = []
 ): { html: string; filename: string } {
     const ev: any = detail.event || {};
     const products = detail.products || [];
@@ -249,7 +261,9 @@ export function buildEventReportHtml(
     const replaceName = (fullName || '_').replace(/\s+/g, '_');
     const filename = mode === 'remision'
         ? `Remision-${ev.id}-${replaceName}-${fechaEventoClean}`
-        : `Cotizacion-${ev.id}-${replaceName}-${fechaEventoClean}`;
+        : mode === 'faltantes'
+            ? `Faltantes-${ev.id}-${replaceName}-${fechaEventoClean}`
+            : `Cotizacion-${ev.id}-${replaceName}-${fechaEventoClean}`;
 
     const safeNoCot = escapeHtml(noCotizacion);
     const safeFullName = escapeHtml(fullName || empresa);
@@ -464,7 +478,7 @@ export function buildEventReportHtml(
             `;
         }).join('');
 
-        const firmaRemisionSrc = resolveSignatureSrc(ev.firma_remision || ev.firma_logistica, 'firmas_logistica');
+        const firmaRemisionSrc = resolveSignatureSrc(ev.firma_remision || ev.firma_logistica, 'firmas_remision');
         const firmaRemisionHtml = firmaRemisionSrc
             ? `<img src="${firmaRemisionSrc}" alt="" class="image-container">`
             : '';
@@ -514,10 +528,10 @@ export function buildEventReportHtml(
                         <table class="table table-sm" width="100%">
                             <tbody>
                                 <tr>
-                                    <td style="width: 100px;">
-                                        <img src="${logoSrc}" alt="logo" style="width: 250px; margin-top:-42px; margin-left: -16px; margin-right: -64px; margin-bottom: -16px; display: block;">
+                                    <td style="width: 34%; text-align: center;">
+                                        <img src="${logoSrc}" alt="logo" style="width: 210px; height: auto; display: block; margin: 0 auto;">
                                     </td>
-                                    <td style="width: 100px;">
+                                    <td style="width: 30%;">
                                         <div style="font-size: 10px;">
                                             Sobre la Mesa
                                             <address>
@@ -595,11 +609,204 @@ export function buildEventReportHtml(
                     </div>
                     <br><br>
                     <div class="row">
-                        <div class="col-12 text-right">
-                            <font size="4"><strong> Nombre y Firma #${safeNoCot}</strong></font>
+                        <div class="col-12 text-left">
+                            <font size="4"><strong>Nombre y Firma #${safeNoCot}</strong></font>
                             <br><br>
                             ${firmaRemisionHtml}
                         </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</body>
+</html>`;
+        return { html, filename };
+    }
+
+    // 2B. MODO FALTANTES / NOTA DE PÉRDIDA (faltantes.blade.php)
+    if (mode === 'faltantes') {
+        const lossItems = products.filter((p: any) => {
+            const qty = Number(p.cantidad) || 0;
+            const rec = Number(p.cantidad_recibida) || 0;
+            return qty - rec > 0;
+        });
+
+        const existDescuentoNP = lossItems.some((p: any) => Number(p.nota_descuento || 0) > 0);
+        const totalCols = existDescuentoNP ? 5 : 4;
+        let totalGlobalReposicion = 0;
+
+        // Agrupar por categoría respetando el orden de aparición
+        const groupedByCat: Array<{ catName: string; items: any[] }> = [];
+        const catMap = new Map<string, any[]>();
+        lossItems.forEach((p: any) => {
+            const catName = String(p.categoria || 'GENERAL').trim().toUpperCase();
+            if (!catMap.has(catName)) {
+                const arr: any[] = [];
+                catMap.set(catName, arr);
+                groupedByCat.push({ catName, items: arr });
+            }
+            catMap.get(catName)!.push(p);
+        });
+
+        const rowsHtml = groupedByCat.length === 0
+            ? `<tr><td colspan="${totalCols}" style="font-size: 11px; text-align: center; padding: 18px;">No se registran productos faltantes / pérdidas en esta cotización.</td></tr>`
+            : groupedByCat.map((group) => {
+                const headerRow = `
+                    <tr>
+                        <td colspan="${totalCols}" style="background-color: #D3D3D3; text-align: center; font-weight: bold; font-style: italic; font-size: 12px; padding: 8px;">
+                            ${escapeHtml(group.catName)}
+                        </td>
+                    </tr>
+                `;
+                const itemRows = group.items.map((item: any) => {
+                    const qty = Number(item.cantidad) || 0;
+                    const rec = Number(item.cantidad_recibida) || 0;
+                    const perdidas = Math.max(0, qty - rec);
+                    const precioRepo = Number(item.precio_reposicion) || 0;
+                    const notaDesc = Number(item.nota_descuento) || 0;
+                    const bruto = precioRepo * perdidas;
+                    const neto = notaDesc > 0 ? bruto - bruto * (notaDesc / 100) : bruto;
+                    totalGlobalReposicion += neto;
+
+                    const imgSrc = resolveProductImageSrc(item.imagen);
+                    const repoStr = precioRepo !== 0 ? `$${formatMoney(precioRepo)}` : '$0';
+
+                    return `
+                        <tr>
+                            <td style="font-size: 10px; width: 150px;">
+                                <img src="${imgSrc}" style="margin-top: 4px; object-fit: contain;" alt="" width="100" height="100">
+                                <br>Reposición c/u:<br>${repoStr}
+                            </td>
+                            <td style="font-size: 10px;">${escapeHtml(item.producto || '')}</td>
+                            <td style="font-size: 10px;">${perdidas}</td>
+                            ${existDescuentoNP ? `<td style="font-size: 10px;">${notaDesc}%</td>` : ''}
+                            <td style="font-size: 10px;">$${formatMoney(neto)}</td>
+                        </tr>
+                    `;
+                }).join('');
+                return headerRow + itemRows;
+            }).join('');
+
+        const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeHtml(filename)}</title>
+    <style>
+        @page { margin: 12mm; }
+        body, table, * {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #000;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        table { border-spacing: 0; border-collapse: collapse; width: 100%; }
+        td, th { border: 1px solid #f0f0f0; padding: 10px; vertical-align: middle; }
+        img { margin: 0.4em; }
+        h4 { font-size: 2.1em; margin: 4px 0 8px 0; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .mt-3 { margin-top: 2.5em; }
+        .no-print-bar {
+            position: sticky; top: 0; z-index: 999; background: #1e293b; color: #fff;
+            padding: 8px 16px; margin: -8px -8px 14px -8px;
+            display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+        }
+        .no-print-btn {
+            background: #2563eb; color: #fff; border: none; border-radius: 6px;
+            padding: 6px 14px; font-weight: bold; cursor: pointer; font-size: 12px;
+        }
+        @media print { .no-print-bar { display: none !important; } }
+    </style>
+</head>
+<body>
+    <div class="no-print-bar">
+        <span><strong>Nota de Pérdida / Faltantes #${safeNoCot}</strong> — ${safeFullName}</span>
+        <button class="no-print-btn" onclick="window.print()">Imprimir / Descargar PDF</button>
+    </div>
+    <div class="content-wrapper">
+        <section class="content">
+            <div class="container-fluid">
+                <div class="invoice p-3 mb-3">
+                    <table width="100%">
+                        <tbody>
+                            <tr>
+                                <td style="width: 30%; text-align: center;">
+                                    <img src="${logoSrc}" alt="logo" style="width: 210px; height: auto; display: block; margin: 0 auto;">
+                                </td>
+                                <td style="width: 20%; font-size: 10px;">
+                                    Sobre la Mesa
+                                    <address style="font-style: italic; margin: 4px 0 0 0;">
+                                        <strong>BNM191003N42</strong><br>
+                                        Zempoala #388<br>
+                                        Col. Narvarte Oriente<br>
+                                        Ciudad de México (MX)<br>
+                                        CP. 03023
+                                    </address>
+                                </td>
+                                <td style="width: 26%; font-size: 10px;">
+                                    <strong>${safeFullName}</strong><br>
+                                    ${safeEmpresa}
+                                    <address style="font-style: italic; margin: 4px 0 0 0;">
+                                        <b>Domicilio de Entrega</b> ${safeDomEntrega}<br>
+                                        <b>Domicilio de Recolección</b> ${safeDomReco}<br>
+                                        <b>Teléfono:</b> ${safeTel}<br>
+                                        <b>Email:</b> ${safeEmail}
+                                    </address>
+                                </td>
+                                <td style="width: 24%; font-size: 10px;">
+                                    <b>No. de Cotización</b>
+                                    <h4 class="font-weight-normal">#${safeNoCot}</h4>
+                                    <b>Fecha de Entrega:</b><br>${escapeHtml(fechaEntregaDesc)}<br>
+                                    <b>Fecha de Evento:</b><br>${escapeHtml(fechaEventoDesc)}<br>
+                                    <b>Fecha de Recolección:</b><br>${escapeHtml(fechaRecoDesc)}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" style="font-size: 10px;">
+                                    <b>FECHA DE LA COTIZACIÓN:</b><br>
+                                    ${escapeHtml(fechaCotDesc)}<br>
+                                    <b>TABLE SOLVER:</b><br>
+                                    ${safeAgent}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <br>
+
+                    <table width="100%">
+                        <thead>
+                            <tr>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Imagen</th>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Descripción</th>
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Pérdidas</th>
+                                ${existDescuentoNP ? '<th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Descuento</th>' : ''}
+                                <th style="font-size: 10px; background-color: #D3D3D3; text-align: center;">Total Reposición</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr>
+                                <td style="font-size: 10px;"></td>
+                                <td style="font-size: 10px;"></td>
+                                ${existDescuentoNP ? '<td style="font-size: 10px;"></td>' : ''}
+                                <td style="font-size: 10px; text-align: right; font-weight: bold;">Total con IVA:</td>
+                                <td style="font-size: 10px; font-weight: bold;">$${formatMoney(totalGlobalReposicion)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <div class="text-center mt-3" style="font-size: 16px;">
+                        Comentarios
+                    </div>
+                    <br><br><br>
+                    <div class="text-right" style="font-size: 16px;">
+                        <strong>Firma de Enterado #${safeNoCot}</strong>
                     </div>
                 </div>
             </div>
@@ -839,6 +1046,9 @@ export function buildEventReportHtml(
         label { font-size: 9px; }
         .heading { font-weight: bold; }
         .break { margin: 14px 0; }
+        .policies-section { page-break-before: always; break-before: page; }
+        .policy-html { font-size: 9px; line-height: 1.5; }
+        .policy-html p { margin: 0 0 6px 0; }
         .no-print-bar {
             position: sticky; top: 0; z-index: 999; background: #1e293b; color: #fff;
             padding: 8px 16px; margin: -20px -20px 16px -20px;
@@ -906,13 +1116,19 @@ export function buildEventReportHtml(
                     </div>
                 </div>
 
-                <div>
-                    <br>
+                <div class="policies-section">
                     <div class="row text-center">
                         <div class="col-12">
-                            <span class="heading">Políticas Sobre la Mesa</span>
+                            <span class="heading" style="font-size: 11px;">Políticas Sobre la Mesa</span>
                         </div>
                     </div>
+                    ${activePolicies && activePolicies.length > 0
+                        ? activePolicies.map((polHtml) => `
+                            <div class="row text-left policy-html">
+                                <div class="col-12">${polHtml}</div>
+                            </div>
+                        `).join('')
+                        : `
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">CONFIRMACIÓN</label><br>
@@ -924,85 +1140,24 @@ export function buildEventReportHtml(
                             *Los cambios en la cotización deben hacerse dos días antes del evento; de lo contrario, será imposible modificar la cotización.
                         </div>
                     </div>
-
                     <div class="break"></div>
-
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">FORMAS DE PAGO:</label><br>
                             Efectivo o transferencia.<br>
-                            Los datos para facturar son los siguientes:<br>
-                            Bienvenido a Nuestra Mesa SAS de CV<br>
-                            RFC: BNM191003N42<br>
-                            Banco: BBVA<br>
-                            Número de cuenta: 0114119266<br>
-                            CLABE INTERBANCARIA: 012180001141192661<br>
-                            *Por favor, envía el comprobante de pago con tu número de cotización al correo: <a href="mailto:contabilidad@sobrelamesa.mx">contabilidad@sobrelamesa.mx</a> y al correo de tu Table Solver para que este confirme de recibido; de lo contrario, se tomará como evento no liquidado.<br>
-                            *En caso de pago con cheque es indispensable hacerlo 5 días hábiles antes del evento; de lo contrario, se tomará como evento no liquidado.
+                            Bienvenido a Nuestra Mesa SAS de CV — RFC: BNM191003N42 — BBVA Cuenta: 0114119266 — CLABE: 012180001141192661.<br>
+                            *Por favor, envía el comprobante de pago con tu número de cotización a <a href="mailto:contabilidad@sobrelamesa.mx">contabilidad@sobrelamesa.mx</a> y a tu Table Solver.
                         </div>
                     </div>
-
                     <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label>
-                                Para realizar tu factura, por favor envía los siguientes datos:<br>
-                                Nombre RFC<br>
-                                Dirección con colonia<br>
-                                Código postal<br>
-                                Correo<br>
-                                Gastos generales o por definir<br>
-                                N° DE REFERENCIA BANCARIA PARA REALIZAR SU PAGO:
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label class="heading">NOTAS IMPORTANTES:</label><br>
-                            *Nuestros choferes y Table Solvers no están autorizados para recibir dinero. Los pagos en efectivo deben realizarse en nuestra oficina con el área de contabilidad ubicadas en Zempoala 388 Col. Narvarte, de Lunes a Viernes de 10:00-14:00 y de 15:00-18:00.<br>
-                            *El depósito en garantía se reembolsa a más tardar una semana después de la devolución del equipo (es importante contar con los datos bancarios para la devolución), una vez que el responsable de bodega haya revisado y confirmado el buen estado del mismo.<br>
-                            *Debido a la medición manual, puede llegar a haber una ligera diferencia entre el tamaño del artículo anterior y el real.<br>
-                            *Debido a la visualización y los efectos de iluminación, la configuración del monitor, etc., puede llegar a haber una pequeña diferencia de color aceptable; por favor, téngalo en cuenta.
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
-                    <div class="row text-left" style="font-size: 9px;">
-                        <div class="col-12">
-                            <label class="heading">ENTREGA Y RECOLECCIÓN</label><br>
-                            *El cliente es el único responsable de la renta del equipo; en caso de que al momento de entregar este no se encuentre presente, puede asignar a una persona encargada para recibirlo sin perder la responsabilidad del mismo.<br>
-                            *Al momento de entrega del equipo, el cliente o un encargado designado por el mismo deberá encontrarse en el lugar del evento para recibir el equipo, contarlo, revisarlo y firmar la orden de trabajo, escribiendo abajo de la firma la siguiente frase: "Recibo equipo limpio, completo y en buen estado"; de lo contrario, no se podrá dejar el equipo.<br>
-                            *El personal no está autorizado a mover, limpiar o cargar cosas ajenas al equipo de Sobre la Mesa; si el cliente requiere algún movimiento será bajo su responsabilidad.<br>
-                            *Montajes y desmontajes en días festivos causan un incremento del 20% en el costo de flete.<br>
-                            *Horarios de entrega y recolección deberán coordinarse directamente con su Table Solver, nunca con los choferes.<br>
-                            *Es responsabilidad del cliente revisar que el equipo se encuentre completo, limpio y en buen estado al recibirlo; en caso de existir alguna discrepancia debe notificarlo a su Table Solver. Después de la entrega, NO NOS HACEMOS RESPONSABLES por faltantes o roturas y el equipo deberá ser cubierto en su costo de reposición marcado en esta cotización.<br>
-                            *El horario de entrega y recolección de equipo en nuestra bodega es de Lunes a Viernes de 10:00 a 14:00 y de 15:00 a 17:30 hrs., y el horario sabatino es de 10:00 a 13:00 hrs.<br>
-                            *Se considera como HORARIO EXTRAORDINARIO: Antes de las 9:00 am o después de las 18:00 hrs. O si se requiere un rango específico, la entrega o recolección del equipo tendrá un costo adicional. Para poder recoger el equipo en bodega es necesario enviar comprobante de domicilio no mayor a tres meses y su identificación oficial a su Table Solver; de lo contrario, no se podrá rentar el equipo.<br>
-                            *En caso de requerir la entrega del equipo un día antes del evento, será en horario abierto.<br>
-                            *En caso de que el cliente no reciba o devuelva el equipo en horarios pactados, se deberá pagar flete y renta adicional.<br>
-                            *Por higiene, se deberá devolver el equipo limpio para desinfección; en caso de no devolver el equipo limpio, se deberá pagar lavado.<br>
-                            *El cliente se hace responsable al 100% de los daños causados al equipo alquilado, así como pérdidas causadas al equipo de Sobre la Mesa.<br>
-                            *En caso de manchar o dañar la mantelería con cera, quemaduras, papel china, etc., esta se tomará como pérdida y deberá pagarse al precio mencionado en la cotización como Reposición.<br>
-                            *En cuanto a la renta de mobiliario, es responsabilidad del cliente resguardar el equipo en caso de lluvia.<br>
-                            *En caso de que el lugar de entrega no tenga accesos amplios, haya más de 20 metros del lugar de descarga al lugar de entrega, no cuente con elevador o se tengan que subir o bajar pisos por escaleras, se tomará como maniobra y tendrá un costo adicional.<br>
-                            *Nuestro personal no está autorizado para esperar más de 15 minutos para proceder a la entrega o recolección del equipo; la fracción u hora adicional de espera tendrá un costo adicional de $250 pesos.<br>
-                            *Serán causantes de penalización los montajes y desmontajes que no se realicen en los términos acordados con el cliente o en los que no se dé acceso para la entrega o recolección del mobiliario en horario y día pactado.
-                        </div>
-                    </div>
-
-                    <div class="break"></div>
-
                     <div class="row text-left" style="font-size: 9px;">
                         <div class="col-12">
                             <label class="heading">Plazo de pago:</label><br>
                             50% al inicio y 5 días antes del evento.
                         </div>
                     </div>
+                        `
+                    }
 
                     <div class="container-signature">
                         <div>

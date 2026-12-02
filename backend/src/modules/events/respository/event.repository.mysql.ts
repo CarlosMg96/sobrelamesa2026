@@ -1,9 +1,32 @@
 import { EventRepository, EventQueryParams } from "./event.repository";
-import { Event, EventDetailResponse, CatalogsResponse, SaveQuoteDTO, QuoteProductItem, QuoteContentItem, CreateQuickClientDTO, CreateQuickCompanyDTO, CreateQuickPlaceDTO } from "../interfaces/event";
+import { getActiveBlockedHolidaysMap } from "../utils/holidays";
+import { legacyEncrypt } from "../../../utils/legacyCrypto";
+import {
+    Event,
+    EventDetailResponse,
+    CatalogsResponse,
+    SaveQuoteDTO,
+    QuoteProductItem,
+    QuoteContentItem,
+    CreateQuickClientDTO,
+    CreateQuickCompanyDTO,
+    CreateQuickPlaceDTO,
+    QuoteTotals,
+    LossNoteTotals,
+    LossNoteProductItem,
+    LossNoteResponse,
+    PaymentRecord,
+    EventPaymentsResponse,
+    ChangePaymentStatusDTO,
+    AddPaymentDTO,
+    UpdatePaymentConfigDTO
+} from "../interfaces/event";
 import { EventMapper } from "../mappers/event.mapper";
 import { db } from "../../../config/database";
 import { RowDataPacket } from "mysql2";
 import bcrypt from "bcryptjs";
+import fs from "fs";
+import path from "path";
 import {
     ACTIVE_RESERVED_EVENT_STATUSES,
     AuthorizationFlag,
@@ -30,6 +53,13 @@ import {
     StatusPago,
     StatusRecibido
 } from "../../../constants";
+import {
+    IncomeStatus,
+    IncomeType,
+    PaymentActionOption
+} from "../../../constants/status_events";
+
+export const COMPROBANTES_DIR = path.resolve(process.cwd(), "uploads", "comprobantes");
 
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
@@ -277,7 +307,7 @@ export class EventsMySQLRepository implements EventRepository {
             String(StatusEntrega.Pendiente),
             eventData.descuento ?? DEFAULT_EVENT_VALUES.DISCOUNT,
             '',
-            StatusRecibido.NotaPerdida,
+            StatusRecibido.Pendiente,
             new Date(),
             new Date()
         ];
@@ -288,8 +318,8 @@ export class EventsMySQLRepository implements EventRepository {
             const newId = result.insertId;
             if (!newId) return null;
 
-            const eventIdEncrypted = bcrypt.hashSync(newId.toString(), 10);
-            const urlCotizacion = `${FRONTEND_URL}cotizacion/${encodeURIComponent(eventIdEncrypted)}`;
+            const eventIdEncrypted = legacyEncrypt(newId);
+            const urlCotizacion = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${eventIdEncrypted}`;
 
             const sqlUpdate = `UPDATE evento SET url_seguimiento = ? WHERE id = ?`;
             await db.query(sqlUpdate, [urlCotizacion, newId]);
@@ -626,14 +656,16 @@ export class EventsMySQLRepository implements EventRepository {
                 [eventTypes],
                 [places],
                 [companies],
-                [rawClientTypes]
+                [rawClientTypes],
+                holidays
             ] = await Promise.all([
                 db.query<RowDataPacket[]>(clientsSql, [RecordStatus.Active]),
                 db.query<RowDataPacket[]>(agentsSql, [RecordStatus.Active]),
                 db.query<RowDataPacket[]>(typesSql, [RecordStatus.Active]),
                 db.query<RowDataPacket[]>(placesSql, [RecordStatus.Active]),
                 db.query<RowDataPacket[]>(`SELECT * FROM empresas WHERE status = ? ORDER BY empresa ASC`, [RecordStatus.Active]).catch(() => [[] as RowDataPacket[]]),
-                db.query<RowDataPacket[]>(clientTypesSql, [RecordStatus.Active]).catch(() => [[] as RowDataPacket[]])
+                db.query<RowDataPacket[]>(clientTypesSql, [RecordStatus.Active]).catch(() => [[] as RowDataPacket[]]),
+                getActiveBlockedHolidaysMap()
             ]);
 
             const defaultClientTypes = [
@@ -658,7 +690,8 @@ export class EventsMySQLRepository implements EventRepository {
                 places,
                 companies,
                 clientTypes,
-                paymentTypes: PAYMENT_TYPES_CATALOG
+                paymentTypes: PAYMENT_TYPES_CATALOG,
+                holidays
             };
 
             this.catalogsCache = {
@@ -991,12 +1024,12 @@ export class EventsMySQLRepository implements EventRepository {
                     dto.tipo_venta || SaleType.Renta,
                     dto.estatus !== undefined ? dto.estatus : StatusEvent.Cotizado,
                     StatusEntrega.Pendiente,
-                    StatusRecibido.NotaPerdida
+                    StatusRecibido.Pendiente
                 ]);
 
                 eventId = insertRes.insertId;
 
-                const shortHash = Buffer.from(String(eventId)).toString('base64');
+                const shortHash = legacyEncrypt(eventId);
                 const urlSeguimiento = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${shortHash}`;
                 await poolConn.query(`UPDATE evento SET url_seguimiento = ? WHERE id = ?`, [urlSeguimiento, eventId]);
             }
@@ -1235,6 +1268,1119 @@ export class EventsMySQLRepository implements EventRepository {
             throw error;
         } finally {
             poolConn.release();
+        }
+    }
+
+    // ==================== HELPERS ====================
+
+    private async logEventAction(
+        connOrDb: any,
+        eventId: number,
+        action: string,
+        userName: string,
+        description: any
+    ): Promise<void> {
+        try {
+            const safeAction = String(action || '').slice(0, 50);
+            const safeUser = String(userName || DEFAULT_EVENT_VALUES.SYSTEM_USER_NAME).slice(0, 70);
+            const safeDesc = typeof description === 'string' ? description : JSON.stringify(description || {});
+            await connOrDb.query(
+                `INSERT INTO evento_logs (evento_id, accion, creado_por, descripcion) VALUES (?, ?, ?, ?)`,
+                [eventId, safeAction, safeUser, safeDesc]
+            );
+        } catch (err) {
+            console.warn('Warning: could not write evento_logs entry:', err);
+        }
+    }
+
+    private saveEvidenceBase64(ingresoId: number, base64Data?: string, originalFilename?: string): string {
+        if (!base64Data || typeof base64Data !== 'string') return '';
+        try {
+            let ext = 'png';
+            let rawBase64 = base64Data;
+            const dataUrlMatch = base64Data.match(/^data:([^;]+);base64,(.+)$/);
+            if (dataUrlMatch) {
+                const mime = dataUrlMatch[1].toLowerCase();
+                rawBase64 = dataUrlMatch[2];
+                if (mime.includes('pdf')) ext = 'pdf';
+                else if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
+                else if (mime.includes('webp')) ext = 'webp';
+                else if (mime.includes('png')) ext = 'png';
+            } else if (originalFilename && originalFilename.includes('.')) {
+                ext = originalFilename.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+            }
+
+            fs.mkdirSync(COMPROBANTES_DIR, { recursive: true });
+            const filename = `${ingresoId}.${ext}`;
+            const filePath = path.join(COMPROBANTES_DIR, filename);
+            fs.writeFileSync(filePath, Buffer.from(rawBase64, 'base64'));
+            return filename;
+        } catch (err) {
+            console.error('Error saving payment evidence:', err);
+            return '';
+        }
+    }
+
+    private formatDateYMD(dateStr?: string | null): string {
+        if (dateStr && /^\d{4}-\d{2}-\d{2}/.test(String(dateStr).trim())) {
+            return String(dateStr).trim().slice(0, 10);
+        }
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    private async computeQuoteTotals(eventId: number, connOrDb: any = db): Promise<QuoteTotals> {
+        const [eventRows]: [RowDataPacket[], any] = await connOrDb.query(
+            `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+            [eventId]
+        );
+        const evt = eventRows[0];
+        if (!evt) {
+            return {
+                subtotal: 0,
+                total_sin_servicio: 0,
+                deposito: 0,
+                deposito2: 0,
+                cobro_deposito: 0,
+                opc_descuento: false,
+                costo_descuento: 0,
+                pruebas: 0,
+                iva: 0,
+                total: 0,
+                tota_con_deposito2: 0
+            };
+        }
+
+        const [details]: [RowDataPacket[], any] = await connOrDb.query(
+            `SELECT de.*, de.precio_producto AS precio_renta, p.categoria_producto_id, cp.categoria
+             FROM detalle_evento de
+             INNER JOIN producto p ON p.id = de.producto_id
+             INNER JOIN categoria_producto cp ON cp.id = p.categoria_producto_id
+             WHERE de.evento_id = ?`,
+            [eventId]
+        );
+
+        let subtotal = 0;
+        let costo_servicios = 0;
+        let subtotal_sn_desc = 0;
+
+        for (const d of details) {
+            if (String(d.agregado_en || QuoteAddedInPhase.Cotizacion) === QuoteAddedInPhase.Cotizacion) {
+                const catName = String(d.categoria || '').toUpperCase();
+                const qty = Number(d.cantidad) || 0;
+                const price = Number(d.precio_renta) || 0;
+                const days = Number(d.dias) || 1;
+                const disc = Number(d.descuento) || 0;
+
+                if (catName === 'SERVICIOS') {
+                    if (!disc) {
+                        costo_servicios += qty * price;
+                    } else {
+                        costo_servicios += qty * price - qty * price * (disc / 100);
+                    }
+                }
+
+                const lineGross = qty * price * days;
+                if (!disc) {
+                    subtotal += lineGross;
+                    subtotal_sn_desc += lineGross;
+                } else {
+                    subtotal += lineGross - lineGross * (disc / 100);
+                    subtotal_sn_desc += lineGross;
+                }
+            }
+        }
+
+        let deposito = 0;
+        let deposito2 = 0;
+        const cobro_deposito = Number(evt.deposito) || 0;
+
+        if (cobro_deposito === 1) {
+            deposito = costo_servicios !== 0
+                ? (subtotal_sn_desc - costo_servicios) * 0.35
+                : subtotal_sn_desc * 0.35;
+        } else {
+            deposito2 = costo_servicios !== 0
+                ? (subtotal_sn_desc - costo_servicios) * 0.35
+                : subtotal_sn_desc * 0.35;
+        }
+
+        if (deposito2 === 0 && deposito !== 0) {
+            deposito2 = deposito;
+        }
+
+        const precio_sin_iva = subtotal / 1.16;
+        const iva = precio_sin_iva * 0.16;
+
+        const descuento_e = Number(evt.descuento) || 0;
+        const opc_descuento = descuento_e !== 0;
+        const costo_descuento = opc_descuento ? subtotal * (descuento_e / 100) : 0;
+
+        const total = subtotal - costo_descuento + deposito;
+        const tota_con_deposito2 = subtotal - costo_descuento + deposito2;
+
+        return {
+            subtotal,
+            total_sin_servicio: costo_servicios,
+            deposito,
+            deposito2,
+            cobro_deposito,
+            opc_descuento,
+            costo_descuento,
+            pruebas: subtotal_sn_desc,
+            iva,
+            total,
+            tota_con_deposito2
+        };
+    }
+
+    private async computeLossNoteTotals(eventId: number, connOrDb: any = db): Promise<LossNoteTotals> {
+        const [eventRows]: [RowDataPacket[], any] = await connOrDb.query(
+            `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+            [eventId]
+        );
+        const evt = eventRows[0];
+        if (!evt) {
+            return {
+                subtotal: 0,
+                subtotal_prod_loss: 0,
+                total_sin_servicio: 0,
+                paso_descuento: 0,
+                iva: 0,
+                total: 0
+            };
+        }
+
+        const [details]: [RowDataPacket[], any] = await connOrDb.query(
+            `SELECT de.*, de.precio_producto AS precio_renta, p.categoria_producto_id, cp.categoria
+             FROM detalle_evento de
+             INNER JOIN producto p ON p.id = de.producto_id
+             INNER JOIN categoria_producto cp ON cp.id = p.categoria_producto_id
+             WHERE de.evento_id = ?`,
+            [eventId]
+        );
+
+        let sub_total = 0;
+        let paso_porcentaje = 0;
+
+        for (const p of details) {
+            const catName = String(p.categoria || '').toUpperCase();
+            const qty = Number(p.cantidad) || 0;
+            const rec = Number(p.cantidad_recibida) || 0;
+            const repPrice = Number(p.precio_reposicion) || 0;
+            const days = Number(p.dias) || 1;
+            const noteDisc = Number(p.nota_descuento) || 0;
+
+            if (String(p.agregado_en || '') === 'n') {
+                if (catName === 'SERVICIOS') {
+                    const base = qty * repPrice;
+                    sub_total += noteDisc ? base - base * (noteDisc / 100) : base;
+                } else {
+                    const base = qty * repPrice * days;
+                    sub_total += noteDisc ? base - base * (noteDisc / 100) : base;
+                }
+            } else if (rec < qty) {
+                const lostQty = qty - rec;
+                if (catName === 'SERVICIOS') {
+                    if (!noteDisc) {
+                        sub_total += lostQty * repPrice;
+                    } else {
+                        const base = lostQty * repPrice;
+                        sub_total += base - base * (noteDisc / 100);
+                    }
+                } else {
+                    if (!noteDisc) {
+                        sub_total += lostQty * repPrice;
+                        paso_porcentaje = qty;
+                    } else {
+                        const base = lostQty * repPrice;
+                        sub_total += base - base * (noteDisc / 100);
+                    }
+                }
+            }
+        }
+
+        const iva = (sub_total / 1.16) * 0.16;
+        const descuento_e = Number(evt.descuento) || 0;
+        const total = descuento_e === 0
+            ? sub_total
+            : sub_total - sub_total * (descuento_e / 100);
+
+        return {
+            subtotal: sub_total,
+            subtotal_prod_loss: 0,
+            total_sin_servicio: 0,
+            paso_descuento: paso_porcentaje,
+            iva,
+            total
+        };
+    }
+
+    // ==================== DELETE COMMENT ====================
+
+    async deleteComment(commentId: number): Promise<boolean> {
+        const [res]: any = await db.query(
+            `DELETE FROM comentarios_internos WHERE id = ?`,
+            [commentId]
+        );
+        return (res?.affectedRows || 0) > 0;
+    }
+
+    // ==================== LIFECYCLE TRANSITIONS ====================
+
+    async authorizeEvent(eventId: number, userName: string): Promise<Event | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) return null;
+
+        await db.query(
+            `UPDATE evento SET estatus = ?, updated_at = NOW() WHERE id = ?`,
+            [StatusEvent.Pagado, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        const updated = EventMapper.toDomain(updatedRows[0]);
+        await this.logEventAction(db, eventId, 'Se ha autorizado el evento', userName, updatedRows[0]);
+        return updated;
+    }
+
+    async confirmEvent(eventId: number, userName: string): Promise<{ ok: boolean; error?: string; message: string; event?: Event | null }> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) {
+            return { ok: false, error: 'not_found', message: 'Evento no encontrado' };
+        }
+
+        const [zeroRows] = await db.query<RowDataPacket[]>(
+            `SELECT id FROM detalle_evento WHERE evento_id = ? AND cantidad <= 0 LIMIT 1`,
+            [eventId]
+        );
+        if (zeroRows.length > 0) {
+            return {
+                ok: false,
+                error: 'products_with_zero_quantity',
+                message: 'No se puede confirmar el evento, verifica los productos de la cotización!!'
+            };
+        }
+
+        await db.query(
+            `UPDATE evento SET estatus = ?, updated_at = NOW() WHERE id = ?`,
+            [StatusEvent.Confirmado, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        const updated = EventMapper.toDomain(updatedRows[0]);
+        await this.logEventAction(db, eventId, 'Confirmación del evento', userName, updatedRows[0]);
+
+        return {
+            ok: true,
+            message: 'Evento confirmado correctamente',
+            event: updated
+        };
+    }
+
+    async cancelEvent(eventId: number, userName: string): Promise<Event | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) return null;
+
+        await db.query(
+            `UPDATE evento SET estatus = ?, updated_at = NOW() WHERE id = ?`,
+            [StatusEvent.Cancelado, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        const updated = EventMapper.toDomain(updatedRows[0]);
+        await this.logEventAction(db, eventId, 'Cancelación', userName, updatedRows[0]);
+        return updated;
+    }
+
+    async uncancelEvent(eventId: number, userName: string): Promise<Event | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) return null;
+
+        await db.query(
+            `UPDATE evento SET estatus = ?, updated_at = NOW() WHERE id = ?`,
+            [StatusEvent.Cotizado, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        const updated = EventMapper.toDomain(updatedRows[0]);
+        await this.logEventAction(db, eventId, 'Restauración de cotización', userName, updatedRows[0]);
+        return updated;
+    }
+
+    async duplicateEvent(eventId: number, userName: string): Promise<Event | null> {
+        const conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        try {
+            const [origRows] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+                [eventId]
+            );
+            if (!origRows.length) {
+                await conn.rollback();
+                return null;
+            }
+            const orig = origRows[0];
+
+            const [insertRes]: any = await conn.query(
+                `INSERT INTO evento (
+                    fecha_cotizacion, cliente_id, agente_id, estatus, tipo_venta, tipo_evento,
+                    no_personas, deposito, status_deposito, fecha_evento, hora_evento,
+                    fecha_entrega, hora_entrega, tipo_horario_entrega, hora_entrega_fin,
+                    fecha_recoleccion, hora_recoleccion, tipo_horario_recoleccion, hora_recoleccion_fin,
+                    tipo_pago, domicilio_entrega, domicilio_recoleccion, status_entrega,
+                    lavado_desinfeccion, descuento, descuento_lavado, url_seguimiento,
+                    status_recibido, status_pago, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NOW(), NOW())`,
+                [
+                    orig.fecha_cotizacion,
+                    orig.cliente_id,
+                    orig.agente_id,
+                    StatusEvent.Cotizado,
+                    orig.tipo_venta ?? SaleType.Renta,
+                    orig.tipo_evento,
+                    orig.no_personas ?? 0,
+                    orig.deposito ?? DEFAULT_EVENT_VALUES.DEPOSIT_ENABLED,
+                    StatusDeposito.Pendiente,
+                    orig.fecha_evento,
+                    orig.hora_evento || DEFAULT_EVENT_VALUES.TIME,
+                    orig.fecha_entrega || DEFAULT_EVENT_VALUES.EMPTY_DATE,
+                    orig.hora_entrega || DEFAULT_EVENT_VALUES.TIME,
+                    orig.tipo_horario_entrega || ScheduleType.Especifico,
+                    orig.hora_entrega_fin || null,
+                    orig.fecha_recoleccion || DEFAULT_EVENT_VALUES.EMPTY_DATE,
+                    orig.hora_recoleccion || DEFAULT_EVENT_VALUES.TIME,
+                    orig.tipo_horario_recoleccion || ScheduleType.Especifico,
+                    orig.hora_recoleccion_fin || null,
+                    orig.tipo_pago ?? PaymentType.Muestra,
+                    orig.domicilio_entrega || '',
+                    orig.domicilio_recoleccion || '',
+                    StatusEntrega.Pendiente,
+                    orig.lavado_desinfeccion ?? '0',
+                    orig.descuento ?? 0,
+                    orig.descuento_lavado ?? 0,
+                    StatusRecibido.Pendiente,
+                    StatusPago.Pendiente
+                ]
+            );
+
+            const newEventId = insertRes.insertId;
+            const shortHash = legacyEncrypt(newEventId);
+            const urlSeguimiento = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${shortHash}`;
+
+            await conn.query(
+                `UPDATE evento SET url_seguimiento = ? WHERE id = ?`,
+                [urlSeguimiento, newEventId]
+            );
+
+            // Copy detalle_evento rows
+            const [origDetails] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM detalle_evento WHERE evento_id = ?`,
+                [eventId]
+            );
+            for (const d of origDetails) {
+                await conn.query(
+                    `INSERT INTO detalle_evento (
+                        producto_id, cantidad, evento_id, descuento, dias,
+                        precio_producto, precio_reposicion, deposito_garantia_producto,
+                        row_position, cantidad_recibida, nota_descuento,
+                        agregado_por, agregado_en, type_flete, authorized,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+                    [
+                        d.producto_id,
+                        d.cantidad,
+                        newEventId,
+                        d.descuento ?? 0,
+                        d.dias ?? DEFAULT_EVENT_VALUES.RENTAL_DAYS,
+                        d.precio_producto ?? 0,
+                        d.precio_reposicion ?? 0,
+                        d.deposito_garantia_producto ?? 0,
+                        d.row_position ?? 0,
+                        DEFAULT_EVENT_VALUES.INITIAL_RECEIVED_QTY,
+                        0,
+                        String(d.agregado_por ?? '0').slice(0, 50),
+                        d.agregado_en || QuoteAddedInPhase.Cotizacion,
+                        d.type_flete || 'na',
+                        AuthorizationFlag.Unauthorized
+                    ]
+                );
+            }
+
+            // Copy detalle_evento_content rows
+            const [origContents] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM detalle_evento_content WHERE evento_id = ?`,
+                [eventId]
+            );
+            for (const c of origContents) {
+                await conn.query(
+                    `INSERT INTO detalle_evento_content (
+                        content_seccion, evento_id, row_position, type, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, NOW(), NOW())`,
+                    [
+                        c.content_seccion,
+                        newEventId,
+                        c.row_position ?? 0,
+                        c.type
+                    ]
+                );
+            }
+
+            const [newRows] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+                [newEventId]
+            );
+
+            await this.logEventAction(conn, newEventId, 'Duplicado', userName, newRows[0]);
+            await conn.commit();
+
+            return EventMapper.toDomain(newRows[0]);
+        } catch (error) {
+            await conn.rollback();
+            console.error('Error in duplicateEvent:', error);
+            throw error;
+        } finally {
+            conn.release();
+        }
+    }
+
+    async completeEvent(eventId: number, userName: string): Promise<{ event: Event; details: any[] } | null> {
+        const conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        try {
+            const [rows] = await conn.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+            if (!rows.length) {
+                await conn.rollback();
+                return null;
+            }
+
+            await conn.query(
+                `UPDATE detalle_evento SET cantidad_recibida = cantidad, updated_at = NOW() WHERE evento_id = ?`,
+                [eventId]
+            );
+
+            await conn.query(
+                `UPDATE evento SET status_recibido = ?, estatus = ?, updated_at = NOW() WHERE id = ?`,
+                [StatusRecibido.Finalizado, StatusEvent.Finalizado, eventId]
+            );
+
+            const [updatedRows] = await conn.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+            const [details] = await conn.query<RowDataPacket[]>(`SELECT * FROM detalle_evento WHERE evento_id = ?`, [eventId]);
+
+            await this.logEventAction(conn, eventId, 'Devolución completa', userName, details);
+            await conn.commit();
+
+            return {
+                event: EventMapper.toDomain(updatedRows[0]),
+                details
+            };
+        } catch (error) {
+            await conn.rollback();
+            console.error('Error in completeEvent:', error);
+            throw error;
+        } finally {
+            conn.release();
+        }
+    }
+
+    async changeDeliveryStatus(eventId: number, statusEntrega: number, userName: string): Promise<Event | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) return null;
+
+        await db.query(
+            `UPDATE evento SET status_entrega = ?, updated_at = NOW() WHERE id = ?`,
+            [statusEntrega, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        await this.logEventAction(db, eventId, 'Cambio estado logística', userName, { status_entrega: statusEntrega });
+        return EventMapper.toDomain(updatedRows[0]);
+    }
+
+    // ==================== LOSS NOTE ====================
+
+    async getLossNote(eventId: number): Promise<LossNoteResponse | null> {
+        const [eventRows] = await db.query<RowDataPacket[]>(
+            `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+            [eventId]
+        );
+        if (!eventRows.length) return null;
+
+        const evtRow = eventRows[0];
+        const [allRows] = await db.query<RowDataPacket[]>(
+            `SELECT de.*, p.producto, p.clave, p.id AS producto_id
+             FROM detalle_evento de
+             INNER JOIN producto p ON p.id = de.producto_id
+             WHERE de.evento_id = ?
+             ORDER BY de.row_position ASC, de.id ASC`,
+            [eventId]
+        );
+
+        const mapItem = (r: any): LossNoteProductItem => {
+            const cantidad = Number(r.cantidad) || 0;
+            const cantidadRecibida = Number(r.cantidad_recibida) || 0;
+            return {
+                id: Number(r.id),
+                evento_id: Number(r.evento_id),
+                producto_id: Number(r.producto_id),
+                producto: r.producto || '',
+                clave: r.clave || '',
+                cantidad,
+                cantidad_recibida: cantidadRecibida,
+                cantidad_perdida: Math.max(0, cantidad - cantidadRecibida),
+                precio_producto: Number(r.precio_producto) || 0,
+                precio_reposicion: Number(r.precio_reposicion) || 0,
+                descuento: Number(r.descuento) || 0,
+                nota_descuento: Number(r.nota_descuento) || 0,
+                dias: Number(r.dias) || 1,
+                row_position: Number(r.row_position) || 0,
+                agregado_en: r.agregado_en || QuoteAddedInPhase.Cotizacion,
+                agregado_por: r.agregado_por || '',
+                created_at: r.created_at
+            };
+        };
+
+        const allProducts = allRows.map(mapItem);
+        const lossProducts = allProducts.filter(p => p.cantidad_recibida !== p.cantidad);
+
+        const [quoteTotals, lossTotals] = await Promise.all([
+            this.computeQuoteTotals(eventId),
+            this.computeLossNoteTotals(eventId)
+        ]);
+
+        const [pagos] = await db.query<RowDataPacket[]>(
+            `SELECT * FROM ingreso_evento WHERE evento_id = ? AND status = ? ORDER BY id DESC`,
+            [eventId, IncomeStatus.StandBy]
+        );
+
+        const eventoDevuelto = Number(evtRow.status_recibido) === StatusRecibido.NotaPerdida;
+        const message = eventoDevuelto
+            ? 'El evento ya fué recolectado y tiene nota de pérdida'
+            : Number(evtRow.status_recibido) === StatusRecibido.Finalizado
+                ? 'El evento ya fue recolectado completamente'
+                : 'El evento no ha sido recolectado aún';
+
+        return {
+            event: EventMapper.toDomain(evtRow),
+            lossProducts,
+            allProducts,
+            responseQuoteEvent: quoteTotals,
+            responseProdLoss: lossTotals,
+            responsePagos: pagos,
+            responseNumCotizacion: eventId,
+            eventoDevuelto,
+            message
+        };
+    }
+
+    async updateQuantityReceived(
+        eventId: number,
+        productoId: number,
+        cantidadRecibida: number,
+        detalleId?: number
+    ): Promise<{ affectedRows: number }> {
+        let sql = `UPDATE detalle_evento SET cantidad_recibida = ?, updated_at = NOW() WHERE evento_id = ? AND producto_id = ?`;
+        const params: any[] = [cantidadRecibida, eventId, productoId];
+        if (detalleId && detalleId > 0) {
+            sql = `UPDATE detalle_evento SET cantidad_recibida = ?, updated_at = NOW() WHERE id = ? AND evento_id = ?`;
+            params.splice(1, 2, detalleId, eventId);
+        }
+        const [res]: any = await db.query(sql, params);
+        return { affectedRows: res?.affectedRows || 0 };
+    }
+
+    // ==================== PAYMENTS ====================
+
+    async getEventPayments(eventId: number): Promise<EventPaymentsResponse | null> {
+        const [eventRows] = await db.query<RowDataPacket[]>(
+            `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+            [eventId]
+        );
+        if (!eventRows.length) return null;
+        const evt = eventRows[0];
+
+        const [quoteTotals, lossTotals] = await Promise.all([
+            this.computeQuoteTotals(eventId),
+            this.computeLossNoteTotals(eventId)
+        ]);
+
+        const [allPagosRows] = await db.query<RowDataPacket[]>(
+            `SELECT ie.*,
+                    h.accion AS ultima_accion,
+                    u.name AS usuario_ultima_accion
+             FROM ingreso_evento ie
+             LEFT JOIN (
+                 SELECT h1.ingreso_evento_id, h1.accion, h1.usuario_id
+                 FROM historial_ingreso_evento h1
+                 INNER JOIN (
+                     SELECT ingreso_evento_id, MAX(id) AS max_id
+                     FROM historial_ingreso_evento
+                     GROUP BY ingreso_evento_id
+                 ) h2 ON h1.id = h2.max_id
+             ) h ON h.ingreso_evento_id = ie.id
+             LEFT JOIN users u ON u.id = h.usuario_id
+             WHERE ie.evento_id = ?
+             ORDER BY ie.id DESC`,
+            [eventId]
+        );
+
+        const mapPayment = (r: any): PaymentRecord => ({
+            id: Number(r.id),
+            evento_id: Number(r.evento_id),
+            tipo_ingreso: r.tipo_ingreso || IncomeType.Abono,
+            importe: parseFloat(r.importe) || 0,
+            importe_real: parseFloat(r.importe_real) || parseFloat(r.importe) || 0,
+            fecha: r.fecha || '',
+            fecha_devolucion: r.fecha_devolucion || null,
+            forma_pago: Number(r.forma_pago) || 0,
+            comprobante: r.comprobante || '',
+            concepto: r.concepto || '',
+            num_factura: r.num_factura || '0',
+            status: Number(r.status) || 0,
+            created_at: r.created_at,
+            ultima_accion: r.ultima_accion || undefined,
+            usuario_ultima_accion: r.usuario_ultima_accion || undefined
+        });
+
+        const allPagos = allPagosRows.map(mapPayment);
+        const authorizedPagos = allPagos.filter(p => p.status === IncomeStatus.Autorizado);
+
+        return {
+            responseQuoteEvent: quoteTotals,
+            responsePagos: authorizedPagos,
+            allPagos,
+            responseNumCotizacion: eventId,
+            tipo_pago: evt.tipo_pago !== null ? Number(evt.tipo_pago) : null,
+            deposito: evt.deposito !== null ? Number(evt.deposito) : null,
+            status_recibido: Number(evt.status_recibido) || 0,
+            total_nota_perdida: lossTotals.total || 0,
+            status_pago: Number(evt.status_pago) || 0,
+            status_deposito: Number(evt.status_deposito) || 0
+        };
+    }
+
+    private async insertPaymentInTx(
+        conn: any,
+        params: {
+            eventId: number;
+            amount: number;
+            importeReal?: number | null;
+            tipoIngreso: IncomeType;
+            paymentDate?: string;
+            depositReturnDate?: string;
+            concepto?: string;
+            formaPago?: number | string;
+            numFactura?: string;
+            evidenceBase64?: string;
+            evidenceFilename?: string;
+            existingEvidenceName?: string;
+            userId: number;
+        }
+    ): Promise<{ ingresoId: number; evidenceName: string }> {
+        const paymentDate = this.formatDateYMD(params.paymentDate);
+        const returnDate = (params.tipoIngreso === IncomeType.Deposito || params.tipoIngreso === IncomeType.Devolucion)
+            ? this.formatDateYMD(params.depositReturnDate)
+            : null;
+        const status = params.tipoIngreso === IncomeType.Devolucion
+            ? IncomeStatus.Autorizado
+            : IncomeStatus.StandBy;
+        const importeReal = params.importeReal !== undefined && params.importeReal !== null && !Number.isNaN(Number(params.importeReal))
+            ? Number(params.importeReal)
+            : params.amount;
+        const formaPagoInt = Number(params.formaPago) || 0;
+        const conceptoStr = String(params.concepto || '').slice(0, 45);
+        const numFacturaStr = String(params.numFactura || '0').slice(0, 50);
+
+        const [insertRes]: any = await conn.query(
+            `INSERT INTO ingreso_evento (
+                importe_real, importe, fecha, fecha_devolucion, forma_pago,
+                comprobante, concepto, num_factura, evento_id, tipo_ingreso, status,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+            [
+                String(importeReal),
+                String(params.amount),
+                paymentDate,
+                returnDate,
+                formaPagoInt,
+                (params.existingEvidenceName || '').slice(0, 45),
+                conceptoStr,
+                numFacturaStr,
+                params.eventId,
+                params.tipoIngreso,
+                status
+            ]
+        );
+
+        const ingresoId = insertRes.insertId;
+        let evidenceName = params.existingEvidenceName || '';
+
+        if (!evidenceName && params.evidenceBase64) {
+            evidenceName = this.saveEvidenceBase64(ingresoId, params.evidenceBase64, params.evidenceFilename);
+            if (evidenceName) {
+                await conn.query(
+                    `UPDATE ingreso_evento SET comprobante = ? WHERE id = ?`,
+                    [evidenceName.slice(0, 45), ingresoId]
+                );
+            }
+        }
+
+        const histAction = params.tipoIngreso === IncomeType.Devolucion
+            ? 'Devolución autorizada automáticamente'
+            : 'Pago agregado';
+
+        await conn.query(
+            `INSERT INTO historial_ingreso_evento (ingreso_evento_id, usuario_id, accion, status) VALUES (?, ?, ?, ?)`,
+            [ingresoId, params.userId || 0, histAction, RecordStatus.Active]
+        );
+
+        if (params.tipoIngreso === IncomeType.Devolucion) {
+            await conn.query(
+                `UPDATE evento SET status_deposito = ?, updated_at = NOW() WHERE id = ?`,
+                [StatusDeposito.Devuelto, params.eventId]
+            );
+        }
+
+        return { ingresoId, evidenceName };
+    }
+
+    async changePaymentStatus(
+        eventId: number,
+        dto: ChangePaymentStatusDTO,
+        userId: number,
+        userName: string
+    ): Promise<{ message: string; status_pago?: number; status_deposito?: number }> {
+        const conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        try {
+            const [evtRows] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM evento WHERE id = ? LIMIT 1`,
+                [eventId]
+            );
+            if (!evtRows.length) {
+                await conn.rollback();
+                throw new Error('Evento no válido');
+            }
+
+            let message = '';
+
+            switch (dto.opc) {
+                case PaymentActionOption.LiquidarEvento: {
+                    await conn.query(
+                        `UPDATE evento SET status_pago = ?, updated_at = NOW() WHERE id = ?`,
+                        [StatusPago.Pagado, eventId]
+                    );
+                    await this.logEventAction(conn, eventId, 'Liquidación del evento', userName, { status_pago: StatusPago.Pagado });
+                    message = 'Evento marcado como liquidado.';
+                    break;
+                }
+                case PaymentActionOption.LiquidarDeposito: {
+                    await conn.query(
+                        `UPDATE evento SET status_deposito = ?, updated_at = NOW() WHERE id = ?`,
+                        [StatusDeposito.Pagado, eventId]
+                    );
+                    await this.logEventAction(conn, eventId, 'Liquidación del depósito del evento', userName, { status_deposito: StatusDeposito.Pagado });
+                    message = 'Depósito marcado como pagado.';
+                    break;
+                }
+                case PaymentActionOption.LiquidarEventoYDeposito: {
+                    await conn.query(
+                        `UPDATE evento SET status_pago = ?, status_deposito = ?, updated_at = NOW() WHERE id = ?`,
+                        [StatusPago.Pagado, StatusDeposito.Pagado, eventId]
+                    );
+                    await this.logEventAction(conn, eventId, 'Liquidación de evento y depósito', userName, {
+                        status_pago: StatusPago.Pagado,
+                        status_deposito: StatusDeposito.Pagado
+                    });
+                    message = 'Evento y depósito marcados como pagados.';
+                    break;
+                }
+                case PaymentActionOption.LiquidarNotaPerdida: {
+                    await conn.query(
+                        `UPDATE evento SET status_deposito = ?, updated_at = NOW() WHERE id = ?`,
+                        [StatusDeposito.DevueltoConPerdidas, eventId]
+                    );
+                    await this.logEventAction(conn, eventId, 'Nota de pérdida pagada', userName, {
+                        status_deposito: StatusDeposito.DevueltoConPerdidas
+                    });
+                    message = 'Nota de pérdida pagada correctamente.';
+                    break;
+                }
+                case PaymentActionOption.SaveEventPayment: {
+                    const amount = Number(dto.payment_remaining) || 0;
+                    await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount,
+                        tipoIngreso: IncomeType.Abono,
+                        paymentDate: dto.payment_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        evidenceBase64: dto.evidence_base64,
+                        evidenceFilename: dto.evidence_filename,
+                        userId
+                    });
+                    message = 'Abono de evento registrado correctamente.';
+                    break;
+                }
+                case PaymentActionOption.SaveDepositPayment: {
+                    const amount = Number(dto.payment_remaining) || 0;
+                    await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount,
+                        tipoIngreso: IncomeType.Deposito,
+                        paymentDate: dto.payment_date,
+                        depositReturnDate: dto.deposit_return_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        evidenceBase64: dto.evidence_base64,
+                        evidenceFilename: dto.evidence_filename,
+                        userId
+                    });
+                    message = 'Pago de depósito registrado correctamente.';
+                    break;
+                }
+                case PaymentActionOption.SaveDevolucionPayment: {
+                    const amount = Number(dto.payment_remaining) || 0;
+                    await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount,
+                        tipoIngreso: IncomeType.Devolucion,
+                        paymentDate: dto.payment_date,
+                        depositReturnDate: dto.deposit_return_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        evidenceBase64: dto.evidence_base64,
+                        evidenceFilename: dto.evidence_filename,
+                        userId
+                    });
+                    message = 'Devolución de depósito registrada y autorizada automáticamente.';
+                    break;
+                }
+                case PaymentActionOption.SaveBothPayments: {
+                    const eventAmount = Number(dto.payment_remaining) || 0;
+                    const depositAmount = Number(dto.deposit_remaining) || 0;
+                    const importeReal = dto.importe_real !== undefined && dto.importe_real !== null && dto.importe_real !== ''
+                        ? Number(dto.importe_real)
+                        : eventAmount + depositAmount;
+
+                    const first = await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount: eventAmount,
+                        importeReal,
+                        tipoIngreso: IncomeType.Abono,
+                        paymentDate: dto.payment_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        evidenceBase64: dto.evidence_base64,
+                        evidenceFilename: dto.evidence_filename,
+                        userId
+                    });
+                    await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount: depositAmount,
+                        importeReal,
+                        tipoIngreso: IncomeType.Deposito,
+                        paymentDate: dto.payment_date,
+                        depositReturnDate: dto.deposit_return_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        existingEvidenceName: first.evidenceName,
+                        userId
+                    });
+                    message = 'Pagos registrados simultáneamente.';
+                    break;
+                }
+                case PaymentActionOption.SaveLossPayment: {
+                    const amount = Number(dto.payment_remaining) || 0;
+                    await this.insertPaymentInTx(conn, {
+                        eventId,
+                        amount,
+                        tipoIngreso: IncomeType.Deuda,
+                        paymentDate: dto.payment_date,
+                        concepto: dto.concepto,
+                        formaPago: dto.metodo_pago,
+                        numFactura: dto.num_factura,
+                        evidenceBase64: dto.evidence_base64,
+                        evidenceFilename: dto.evidence_filename,
+                        userId
+                    });
+                    message = 'Pago de nota de pérdida registrado correctamente.';
+                    break;
+                }
+                case PaymentActionOption.Muestra: {
+                    message = 'Evento de muestra.';
+                    break;
+                }
+                default:
+                    throw new Error('Opción de pago no válida');
+            }
+
+            const [refreshed] = await conn.query<RowDataPacket[]>(
+                `SELECT status_pago, status_deposito FROM evento WHERE id = ? LIMIT 1`,
+                [eventId]
+            );
+
+            await conn.commit();
+
+            return {
+                message,
+                status_pago: Number(refreshed[0]?.status_pago) || 0,
+                status_deposito: Number(refreshed[0]?.status_deposito) || 0
+            };
+        } catch (error) {
+            await conn.rollback();
+            console.error('Error in changePaymentStatus:', error);
+            throw error;
+        } finally {
+            conn.release();
+        }
+    }
+
+    async updatePaymentConfig(eventId: number, dto: UpdatePaymentConfigDTO, userName: string): Promise<Event | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        if (!rows.length) return null;
+
+        await db.query(
+            `UPDATE evento SET tipo_pago = ?, deposito = ?, updated_at = NOW() WHERE id = ?`,
+            [dto.tipo_pago, dto.deposito, eventId]
+        );
+
+        const [updatedRows] = await db.query<RowDataPacket[]>(`SELECT * FROM evento WHERE id = ? LIMIT 1`, [eventId]);
+        await this.logEventAction(db, eventId, 'Edición Configuración de Pago', userName, updatedRows[0]);
+        return EventMapper.toDomain(updatedRows[0]);
+    }
+
+    async addPayment(dto: AddPaymentDTO, userId: number): Promise<any> {
+        const conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        try {
+            let createdPago: any = null;
+
+            if (dto.importe !== undefined && dto.importe !== '' && Number(dto.importe) > 0) {
+                const amount = Number(dto.importe);
+                const importeReal = dto.importe_real !== undefined && dto.importe_real !== ''
+                    ? Number(dto.importe_real)
+                    : amount;
+                const fecha = this.formatDateYMD(dto.fecha);
+                const formaPago = Number(dto.forma_pago) || 0;
+                const concepto = String(dto.concepto || '').slice(0, 45);
+                const numFactura = String(dto.num_factura || '0').slice(0, 50);
+                const tipoIngreso = dto.tipo_ingreso || IncomeType.Abono;
+
+                const [insertRes]: any = await conn.query(
+                    `INSERT INTO ingreso_evento (
+                        importe_real, importe, fecha, fecha_devolucion, forma_pago,
+                        comprobante, concepto, num_factura, evento_id, tipo_ingreso, status,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, NOW(), NOW())`,
+                    [
+                        String(importeReal),
+                        String(amount),
+                        fecha,
+                        dto.fecha_devolucion ? this.formatDateYMD(dto.fecha_devolucion) : null,
+                        formaPago,
+                        concepto,
+                        numFactura,
+                        dto.evento_id,
+                        tipoIngreso,
+                        IncomeStatus.Ingresado
+                    ]
+                );
+
+                const ingresoId = insertRes.insertId;
+                let comprobante = '';
+                if (dto.evidence_base64) {
+                    comprobante = this.saveEvidenceBase64(ingresoId, dto.evidence_base64, dto.evidence_filename);
+                    if (comprobante) {
+                        await conn.query(
+                            `UPDATE ingreso_evento SET comprobante = ? WHERE id = ?`,
+                            [comprobante.slice(0, 45), ingresoId]
+                        );
+                    }
+                }
+
+                await conn.query(
+                    `INSERT INTO historial_ingreso_evento (ingreso_evento_id, usuario_id, accion, status) VALUES (?, ?, ?, ?)`,
+                    [ingresoId, userId || 0, 'Pago Ingresado', RecordStatus.Active]
+                );
+
+                const [pagoRows] = await conn.query<RowDataPacket[]>(
+                    `SELECT * FROM ingreso_evento WHERE id = ? LIMIT 1`,
+                    [ingresoId]
+                );
+                createdPago = pagoRows[0];
+            }
+
+            if (dto.deposito !== undefined && dto.deposito !== null) {
+                await conn.query(
+                    `UPDATE evento SET deposito = ?, updated_at = NOW() WHERE id = ?`,
+                    [Number(dto.deposito), dto.evento_id]
+                );
+            }
+
+            await conn.commit();
+            return createdPago;
+        } catch (error) {
+            await conn.rollback();
+            console.error('Error in addPayment:', error);
+            throw error;
+        } finally {
+            conn.release();
+        }
+    }
+
+    async deleteIncome(ingresoId: number, userId: number): Promise<{ ok: boolean; message: string; ingreso?: any }> {
+        const conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        try {
+            const [rows] = await conn.query<RowDataPacket[]>(
+                `SELECT * FROM ingreso_evento WHERE id = ? LIMIT 1`,
+                [ingresoId]
+            );
+            if (!rows.length) {
+                await conn.rollback();
+                return {
+                    ok: false,
+                    message: `No se encontró el ingreso con folio ${ingresoId}`
+                };
+            }
+
+            const ingreso = rows[0];
+            if (Number(ingreso.status) === IncomeStatus.Autorizado) {
+                await conn.rollback();
+                return {
+                    ok: false,
+                    message: `El ingreso con folio ${ingresoId} no se pudo eliminar ya que se encuentra autorizado`,
+                    ingreso
+                };
+            }
+
+            await conn.query(`DELETE FROM ingreso_evento WHERE id = ?`, [ingresoId]);
+            await conn.query(
+                `INSERT INTO historial_ingreso_evento (ingreso_evento_id, usuario_id, accion, status) VALUES (?, ?, ?, ?)`,
+                [ingresoId, userId || 0, 'Eliminado', RecordStatus.Active]
+            );
+
+            await conn.commit();
+            return {
+                ok: true,
+                message: `El ingreso con folio ${ingresoId} ha sido eliminado con éxito`,
+                ingreso
+            };
+        } catch (error) {
+            await conn.rollback();
+            console.error('Error in deleteIncome:', error);
+            throw error;
+        } finally {
+            conn.release();
         }
     }
 }

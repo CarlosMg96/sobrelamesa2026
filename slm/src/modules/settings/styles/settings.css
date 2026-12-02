@@ -1,0 +1,516 @@
+/* ==========================================================================
+   Settings (Config. General) Module Styles — Light & Dark Theme
+   ========================================================================== */
+
+.cfg-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.cfg-page-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cfg-page-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--slm-text-subtitle);
+}
+
+/* Tabs */
+.cfg-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.35rem;
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.cfg-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  color: var(--slm-text-subtitle);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.55rem 1rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.cfg-tab-btn:hover {
+  background: rgba(13, 110, 253, 0.08);
+  color: #0d6efd;
+}
+
+.cfg-tab-btn.active {
+  background: var(--slm-primary-gradient);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(13, 110, 253, 0.25);
+}
+
+/* KPI Strip */
+.cfg-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.cfg-kpi-card {
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.cfg-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.cfg-kpi-icon.holidays {
+  background: rgba(220, 53, 69, 0.12);
+  color: #dc3545;
+}
+
+.cfg-kpi-icon.policies {
+  background: rgba(13, 110, 253, 0.12);
+  color: #0d6efd;
+}
+
+.cfg-kpi-icon.types {
+  background: rgba(25, 135, 84, 0.12);
+  color: #198754;
+}
+
+.cfg-kpi-label {
+  font-size: 0.78rem;
+  color: var(--slm-text-subtitle);
+  font-weight: 600;
+}
+
+.cfg-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--slm-text-title);
+  line-height: 1.2;
+}
+
+.cfg-kpi-sub {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--slm-text-subtitle);
+}
+
+/* Overview Cards */
+.cfg-overview-card {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  background: var(--slm-card-bg);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  color: var(--slm-text-title);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.cfg-overview-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(13, 110, 253, 0.45);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+}
+
+.cfg-overview-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  margin-bottom: 0.9rem;
+}
+
+.cfg-overview-icon.icon-primary {
+  background: rgba(13, 110, 253, 0.12);
+  color: #0d6efd;
+}
+
+.cfg-overview-icon.icon-danger {
+  background: rgba(220, 53, 69, 0.12);
+  color: #dc3545;
+}
+
+.cfg-overview-icon.icon-success {
+  background: rgba(25, 135, 84, 0.12);
+  color: #198754;
+}
+
+.cfg-overview-icon.icon-info {
+  background: rgba(13, 202, 240, 0.14);
+  color: #0891b2;
+}
+
+.cfg-overview-icon.icon-purple {
+  background: rgba(111, 66, 193, 0.12);
+  color: #7c3aed;
+}
+
+.cfg-overview-icon.icon-warning {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.cfg-overview-link {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0d6efd;
+}
+
+/* Info Banner */
+.cfg-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  background: rgba(13, 110, 253, 0.08);
+  border: 1px solid rgba(13, 110, 253, 0.2);
+  color: var(--slm-text-title);
+  font-size: 0.85rem;
+}
+
+.cfg-info-banner i {
+  color: #0d6efd;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+/* Badges & Status Pills */
+.cfg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.cfg-badge-oficial {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+}
+
+.cfg-badge-custom {
+  background: rgba(147, 51, 234, 0.14);
+  color: #7e22ce;
+}
+
+.cfg-badge-active {
+  background: rgba(25, 135, 84, 0.14);
+  color: #15803d;
+}
+
+.cfg-badge-inactive {
+  background: rgba(100, 116, 139, 0.16);
+  color: #475569;
+}
+
+.cfg-status-pill {
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+}
+
+.cfg-status-blocked {
+  background: rgba(220, 53, 69, 0.12);
+  color: #dc3545;
+  border-color: rgba(220, 53, 69, 0.25);
+}
+
+.cfg-status-blocked:hover {
+  background: rgba(220, 53, 69, 0.2);
+  color: #b02a37;
+}
+
+.cfg-status-unblocked {
+  background: rgba(25, 135, 84, 0.12);
+  color: #198754;
+  border-color: rgba(25, 135, 84, 0.25);
+}
+
+.cfg-status-unblocked:hover {
+  background: rgba(25, 135, 84, 0.2);
+  color: #146c43;
+}
+
+.cfg-row-muted {
+  opacity: 0.65;
+}
+
+/* Policies Panel */
+.cfg-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.15rem;
+  border-bottom: var(--slm-card-border);
+  color: var(--slm-text-title);
+}
+
+.cfg-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.cfg-policy-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cfg-policy-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.9rem 1.15rem;
+  border-bottom: var(--slm-card-border);
+}
+
+.cfg-policy-item:last-child {
+  border-bottom: none;
+}
+
+.cfg-policy-order {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  gap: 0.1rem;
+}
+
+.cfg-order-btn {
+  color: var(--slm-text-subtitle);
+  line-height: 1;
+}
+
+.cfg-order-btn:hover:not(:disabled) {
+  color: #0d6efd;
+}
+
+.cfg-order-num {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--slm-text-subtitle);
+}
+
+.cfg-policy-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cfg-policy-snippet {
+  color: var(--slm-text-subtitle);
+  word-break: break-word;
+}
+
+.cfg-policy-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+/* Document Preview */
+.cfg-doc-preview-wrapper {
+  padding: 1rem;
+  background: var(--slm-input-bg);
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.cfg-doc-preview-sheet {
+  background: #ffffff;
+  color: #1e293b;
+  padding: 1.5rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.cfg-doc-preview-sheet h1,
+.cfg-doc-preview-sheet h2,
+.cfg-doc-preview-sheet h3,
+.cfg-doc-preview-sheet h4 {
+  color: #0f172a;
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+
+.cfg-html-editor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+/* Modals */
+.cfg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1055;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.cfg-modal-dialog {
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--slm-card-bg);
+  color: var(--slm-text-title);
+  border: var(--slm-card-border);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.cfg-modal-dialog.cfg-modal-lg {
+  max-width: 780px;
+}
+
+.cfg-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: var(--slm-card-border);
+}
+
+.cfg-modal-body {
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.cfg-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.85rem 1.25rem;
+  border-top: var(--slm-card-border);
+}
+
+.cfg-spin {
+  display: inline-block;
+  animation: cfgSpin 0.85s linear infinite;
+}
+
+@keyframes cfgSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   Dark Mode Overrides
+   ========================================================================== */
+[data-theme="dark"] .cfg-kpi-card,
+[data-theme="dark"] .cfg-overview-card,
+[data-theme="dark"] .cfg-tabs-bar {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme="dark"] .cfg-badge-oficial {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .cfg-badge-custom {
+  background: rgba(192, 132, 252, 0.18);
+  color: #d8b4fe;
+}
+
+[data-theme="dark"] .cfg-badge-active {
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+
+[data-theme="dark"] .cfg-badge-inactive {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .cfg-status-blocked {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+[data-theme="dark"] .cfg-status-unblocked {
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+[data-theme="dark"] .cfg-doc-preview-sheet {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .cfg-doc-preview-sheet h1,
+[data-theme="dark"] .cfg-doc-preview-sheet h2,
+[data-theme="dark"] .cfg-doc-preview-sheet h3,
+[data-theme="dark"] .cfg-doc-preview-sheet h4 {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .cfg-modal-dialog .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}

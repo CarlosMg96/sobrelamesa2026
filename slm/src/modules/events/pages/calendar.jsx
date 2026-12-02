@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { getCalendarEventsService, addCommentService } from '../services/events.service';
+import { getCalendarEventsService, addCommentService, getCatalogsService } from '../services/events.service';
 import '../../../styles/modern_admin.css';
 
 // Helper date utilities
@@ -18,7 +18,13 @@ const capitalize = (str) => {
 
 const formatFullDateSpanish = (dateObj) => {
   try {
-    const d = new Date(dateObj);
+    let d;
+    if (typeof dateObj === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateObj)) {
+      const [y, m, dayNum] = dateObj.split('-').map(Number);
+      d = new Date(y, m - 1, dayNum);
+    } else {
+      d = new Date(dateObj);
+    }
     const dayName = new Intl.DateTimeFormat('es-MX', { weekday: 'long' }).format(d);
     const day = d.getDate();
     const month = new Intl.DateTimeFormat('es-MX', { month: 'long' }).format(d);
@@ -76,6 +82,7 @@ export default function CalendarPage() {
   const [searchInput, setSearchInput] = useState('');
   
   const [events, setEvents] = useState([]);
+  const [holidaysMap, setHolidaysMap] = useState({});
   const [loading, setLoading] = useState(false);
 
   // Modal comment state
@@ -134,6 +141,23 @@ export default function CalendarPage() {
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  // Cargar mapa de días feriados activos / bloqueados
+  useEffect(() => {
+    let active = true;
+    getCatalogsService()
+      .then((res) => {
+        if (active && res?.data?.holidays) {
+          setHolidaysMap(res.data.holidays);
+        }
+      })
+      .catch((err) => {
+        console.error('Error cargando días feriados en calendario:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Navigation handlers
   const handlePrev = () => {
@@ -770,12 +794,19 @@ export default function CalendarPage() {
                 ) : (
                   Object.entries(groupedEvents).map(([dateStr, dayEvents]) => {
                     const formattedDateHeader = formatFullDateSpanish(dateStr);
+                    const feriadoInfo = holidaysMap[dateStr];
                     return (
                       <React.Fragment key={dateStr}>
                         {/* Group Header */}
                         <tr className="date-group-header">
                           <td colSpan={10}>
-                            {formattedDateHeader}
+                            <span>{formattedDateHeader}</span>
+                            {feriadoInfo && (
+                              <span className="badge bg-danger ms-2">
+                                <i className="fas fa-calendar-times me-1"></i>
+                                Día Feriado: {feriadoInfo.nombre}
+                              </span>
+                            )}
                           </td>
                         </tr>
 

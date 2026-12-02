@@ -1,8 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getEventsListService, getSolversService } from '../services/events.service';
-import { showToast, showConfirm } from '../../../shared/utils/alerts';
+import {
+  getEventsListService,
+  getSolversService,
+  authorizeEventService,
+  confirmEventService,
+  cancelEventService,
+  uncancelEventService,
+  duplicateEventService,
+  completeEventService,
+} from '../services/events.service';
+import { showToast, showConfirm, showAlert } from '../../../shared/utils/alerts';
 import { openEventPdfById } from '../utils/quotePdfTemplate';
+import { useAuth } from '../../auth/hooks/useAuth';
+import EventDetailsModal from '../components/EventDetailsModal';
+import PaymentDetailsModal from '../components/PaymentDetailsModal';
+import LossNoteModal from '../components/LossNoteModal';
 
 // Formato de fecha en español idéntico al legacy: "domingo, 25 de octubre de 2026"
 const formatDateES = (dateStr) => {
@@ -37,6 +50,14 @@ const formatDateES = (dateStr) => {
 
 export default function ListEvents() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userRole = Number(user?.tipo_usuario ?? user?.role ?? 0);
+  const canEditQuote = userRole !== 5;
+  const canAuthorizeOrPay = [1, 2, 3, 7].includes(userRole) || user?.email === 'admin@example.com';
+  const canManageLifecycle = [1, 2, 3, 7].includes(userRole);
+  const canConfirmQuote = [1, 2, 3, 4, 7].includes(userRole);
+  const canCompleteEvent = [1, 2, 4, 7].includes(userRole);
+
   const [events, setEvents] = useState([]);
   const [solvers, setSolvers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -64,6 +85,7 @@ export default function ListEvents() {
   // Modales
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
   const [selectedPaymentDetails, setSelectedPaymentDetails] = useState(null);
+  const [selectedLossNoteEvent, setSelectedLossNoteEvent] = useState(null);
 
   // Cerrar dropdown al hacer click fuera
   useEffect(() => {
@@ -154,6 +176,126 @@ export default function ListEvents() {
     setPageNumber(1);
   };
 
+  // ==================== ACCIONES DE COTIZACIÓN ====================
+  const handleAuthorizeEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Autorizar cotización?',
+      text: `¿Deseas autorizar la cotización CO-00${evt.id}?`,
+      confirmButtonText: 'Sí, autorizar',
+      icon: 'question',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await authorizeEventService(evt.id);
+      showToast(res?.message || `Evento #${evt.id} autorizado correctamente`, 'success');
+      fetchEvents();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Error al autorizar el evento', 'error');
+    }
+  };
+
+  const handleConfirmEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Confirmar cotización?',
+      text: `¿Deseas confirmar la cotización CO-00${evt.id}?`,
+      confirmButtonText: 'Sí, confirmar',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await confirmEventService(evt.id);
+      showToast(res?.message || `Cotización #${evt.id} confirmada correctamente`, 'success');
+      fetchEvents();
+    } catch (err) {
+      const msg = err?.response?.data?.message || 'Error al confirmar la cotización';
+      showAlert({ title: 'No se pudo confirmar', text: msg, icon: 'warning' });
+    }
+  };
+
+  const handleCancelEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Cancelar cotización?',
+      text: `¿Estás seguro de cancelar la cotización CO-00${evt.id}?`,
+      confirmButtonText: 'Sí, cancelar',
+      icon: 'warning',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await cancelEventService(evt.id);
+      showToast(res?.message || `Evento #${evt.id} cancelado correctamente`, 'success');
+      fetchEvents();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Error al cancelar el evento', 'error');
+    }
+  };
+
+  const handleUncancelEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Des-cancelar cotización?',
+      text: `La cotización CO-00${evt.id} volverá al estatus Cotizado.`,
+      confirmButtonText: 'Sí, des-cancelar',
+      icon: 'warning',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await uncancelEventService(evt.id);
+      showToast(res?.message || `Evento #${evt.id} restaurado correctamente`, 'success');
+      fetchEvents();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Error al des-cancelar el evento', 'error');
+    }
+  };
+
+  const handleDuplicateEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Duplicar cotización?',
+      text: `Se creará una copia de la cotización CO-00${evt.id} con todos sus productos.`,
+      confirmButtonText: 'Sí, duplicar',
+      icon: 'question',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await duplicateEventService(evt.id);
+      const newId = res?.data?.id;
+      showToast(res?.message || 'Evento duplicado correctamente', 'success');
+      if (newId) {
+        navigate(`/events/edit/${newId}`);
+      } else {
+        fetchEvents();
+      }
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Error al duplicar el evento', 'error');
+    }
+  };
+
+  const handleCompleteEvent = async (evt) => {
+    setOpenDropdownId(null);
+    const confirm = await showConfirm({
+      title: '¿Finalizar evento?',
+      text: `Se marcarán todos los productos de CO-00${evt.id} como recibidos y el evento pasará a Finalizado.`,
+      confirmButtonText: 'Sí, finalizar',
+      icon: 'question',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await completeEventService(evt.id);
+      showToast(res?.message || `Evento #${evt.id} finalizado correctamente`, 'success');
+      fetchEvents();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Error al finalizar el evento', 'error');
+    }
+  };
+
   const totalPages = Math.ceil(totalCount / pageLength) || 1;
   const startItem = totalCount > 0 ? (pageNumber - 1) * pageLength + 1 : 0;
   const endItem = totalCount > 0 ? Math.min(pageNumber * pageLength, totalCount) : 0;
@@ -189,7 +331,11 @@ export default function ListEvents() {
       if (estatus === 2 || estatus === 3 || estatus === 6) {
         if (recoleccionStatus === 1) {
           return (
-            <span className="badge badge-custom badge-warning">
+            <span
+              className="badge badge-custom badge-warning cursor-pointer"
+              onClick={() => setSelectedLossNoteEvent(event)}
+              title="Ver nota de pérdida"
+            >
               <i className="bi bi-file-earmark-text me-1"></i> Nota de pérdida
             </span>
           );
@@ -201,7 +347,11 @@ export default function ListEvents() {
       } else {
         if (recoleccionStatus === 1) {
           return (
-            <span className="badge badge-custom badge-warning">
+            <span
+              className="badge badge-custom badge-warning cursor-pointer"
+              onClick={() => setSelectedLossNoteEvent(event)}
+              title="Ver nota de pérdida"
+            >
               <i className="bi bi-file-earmark-text me-1"></i> Nota de pérdida
             </span>
           );
@@ -315,20 +465,22 @@ export default function ListEvents() {
     );
   };
 
+  // Helper para verificar si la cotización cuenta con firma
+  const isEventSigned = (evt) => {
+    if (!evt) return false;
+    const sf = typeof evt.status_firmas === 'string' ? evt.status_firmas.trim().toLowerCase() : '';
+    if (sf && sf !== 'null' && sf !== 'undefined' && sf !== '0') return true;
+    const f = typeof evt.firma === 'string' ? evt.firma.trim() : '';
+    if (f && f !== 'default.png' && f !== 'null' && f !== 'undefined' && f !== '0') return true;
+    const fl = typeof evt.firma_logistica === 'string' ? evt.firma_logistica.trim() : '';
+    if (fl && fl !== 'default.png' && fl !== 'null' && fl !== 'undefined' && fl !== '0') return true;
+    return false;
+  };
+
   // Render Category Icons underneath Folio
   const renderCategoryIcons = (categoriesStr) => {
     if (!categoriesStr) {
-      // Default icon display
-      return (
-        <div className="d-flex gap-1 align-items-center mt-1">
-          <span className="cat-badge-icon" title="Vehículo / Logística">
-            <i className="bi bi-truck"></i>
-          </span>
-          <span className="cat-badge-icon" title="Mobiliario">
-            <i className="bi bi-box-seam"></i>
-          </span>
-        </div>
-      );
+      return null;
     }
 
     const cats = String(categoriesStr).split(',');
@@ -338,31 +490,100 @@ export default function ListEvents() {
           switch (c.trim()) {
             case '1':
               return (
-                <span key={idx} className="cat-badge-icon" title="Table Styling">
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Table Styling"
+                  data-slm-tooltip="Table Styling"
+                >
                   <i className="bi bi-cup-straw"></i>
                 </span>
               );
             case '2':
               return (
-                <span key={idx} className="cat-badge-icon" title="Decoración">
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Decoración"
+                  data-slm-tooltip="Decoración"
+                >
                   <i className="bi bi-palette"></i>
                 </span>
               );
             case '3':
               return (
-                <span key={idx} className="cat-badge-icon" title="Mobiliario">
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Moblería"
+                  data-slm-tooltip="Moblería"
+                >
                   <i className="bi bi-lamp"></i>
                 </span>
               );
             case '4':
               return (
-                <span key={idx} className="cat-badge-icon" title="Textiles">
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Textiles"
+                  data-slm-tooltip="Textiles"
+                >
                   <i className="bi bi-grid-3x3"></i>
+                </span>
+              );
+            case '41':
+              return (
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Servicios / Flete"
+                  data-slm-tooltip="Servicios / Flete"
+                >
+                  <i className="bi bi-truck"></i>
+                </span>
+              );
+            case '42':
+              return (
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Proveedor Externo"
+                  data-slm-tooltip="Proveedor Externo"
+                >
+                  <i className="bi bi-box-seam"></i>
+                </span>
+              );
+            case '43':
+              return (
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Flores"
+                  data-slm-tooltip="Flores"
+                >
+                  <i className="bi bi-flower1"></i>
+                </span>
+              );
+            case '44':
+              return (
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="Velas"
+                  data-slm-tooltip="Velas"
+                >
+                  <i className="bi bi-fire"></i>
                 </span>
               );
             default:
               return (
-                <span key={idx} className="cat-badge-icon" title="General">
+                <span
+                  key={idx}
+                  className="cat-badge-icon"
+                  title="General"
+                  data-slm-tooltip="General"
+                >
                   <i className="bi bi-tag"></i>
                 </span>
               );
@@ -611,8 +832,9 @@ export default function ListEvents() {
                   </td>
                 </tr>
               ) : (
-                events.map((evt) => {
+                events.map((evt, rowIndex) => {
                   const isDropdownOpen = openDropdownId === evt.id;
+                  const isDropup = rowIndex >= Math.max(0, events.length - 4);
 
                   return (
                     <tr key={evt.id}>
@@ -621,10 +843,11 @@ export default function ListEvents() {
                         <div className="d-flex flex-column align-items-center">
                           <div className="d-flex align-items-center gap-1">
                             <span className="fw-bold">CO-00{evt.id}</span>
-                            {(evt.status_firmas || evt.firma) && (
+                            {isEventSigned(evt) && (
                               <span
                                 className="cat-badge-icon"
-                                title="Cotización Firmada"
+                                title={evt.status_firmas || "Cotización Firmada"}
+                                data-slm-tooltip={evt.status_firmas || "Cotización Firmada"}
                                 style={{ width: 20, height: 20, fontSize: '0.65rem' }}
                               >
                                 <i className="bi bi-pen"></i>
@@ -713,14 +936,16 @@ export default function ListEvents() {
                         </button>
 
                         {/* Edit Button */}
-                        <button
-                          type="button"
-                          className="action-btn"
-                          title="Editar cotización"
-                          onClick={() => navigate(`/events/edit/${evt.id}`)}
-                        >
-                          <i className="bi bi-pencil"></i>
-                        </button>
+                        {canEditQuote && (
+                          <button
+                            type="button"
+                            className="action-btn"
+                            title="Editar cotización"
+                            onClick={() => navigate(`/events/edit/${evt.id}`)}
+                          >
+                            <i className="bi bi-pencil"></i>
+                          </button>
+                        )}
 
                         {/* Three Dots Dropdown Toggle */}
                         <div className="position-relative">
@@ -736,158 +961,180 @@ export default function ListEvents() {
                           </button>
 
                           {/* Action Dropdown Menu */}
-                          {isDropdownOpen && (
-                            <ul className="slm-table-dropdown shadow">
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    navigate(`/events/edit/${evt.id}`);
-                                  }}
-                                >
-                                  <i className="bi bi-pencil text-muted"></i> Editar Cotización
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    openEventPdfById(evt.id, 'sin-iva');
-                                  }}
-                                >
-                                  <i className="bi bi-download text-muted"></i> Generar PDF Sin IVA
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    openEventPdfById(evt.id, 'con-iva');
-                                  }}
-                                >
-                                  <i className="bi bi-download text-muted"></i> Generar PDF
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    openEventPdfById(evt.id, 'logistica');
-                                  }}
-                                >
-                                  <i className="bi bi-download text-muted"></i> Generar PDF Orden Logística
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    showToast(`Evento #${evt.id} autorizado exitosamente`, 'success');
-                                  }}
-                                >
-                                  <i className="bi bi-check-circle text-muted"></i> Autorizar
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    setSelectedPaymentDetails(evt);
-                                  }}
-                                >
-                                  <i className="bi bi-credit-card text-muted"></i> Ver Detalles de Pago
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={async () => {
-                                    setOpenDropdownId(null);
-                                    const res = await showConfirm({
-                                      title: '¿Confirmar cotización?',
-                                      text: `¿Deseas confirmar la cotización #${evt.id}?`,
-                                      confirmButtonText: 'Sí, confirmar'
-                                    });
-                                    if (res.isConfirmed) {
-                                      showToast(`Cotización #${evt.id} confirmada`, 'success');
-                                    }
-                                  }}
-                                >
-                                  <i className="bi bi-check-circle text-muted"></i> Confirmar Cotización
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    showToast(`Generando nota de pérdida para evento #${evt.id}`, 'info');
-                                  }}
-                                >
-                                  <i className="bi bi-file-earmark-text text-muted"></i> Nota de Pérdida
-                                </button>
-                              </li>
-                              <li className="slm-table-dropdown-divider"></li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item text-primary"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    showToast(`Des-cancelando evento #${evt.id}`, 'info');
-                                  }}
-                                >
-                                  <i className="bi bi-arrow-counterclockwise text-primary"></i> Des-cancelar
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item text-primary"
-                                  onClick={() => {
-                                    setOpenDropdownId(null);
-                                    showToast(`Duplicando evento #${evt.id}`, 'info');
-                                  }}
-                                >
-                                  <i className="bi bi-copy text-primary"></i> Duplicar
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className="slm-table-dropdown-item text-danger"
-                                  onClick={async () => {
-                                    setOpenDropdownId(null);
-                                    const res = await showConfirm({
-                                      title: '¿Cancelar evento?',
-                                      text: `¿Estás seguro de cancelar el evento #${evt.id}?`,
-                                      confirmButtonText: 'Sí, cancelar evento',
-                                      icon: 'warning'
-                                    });
-                                    if (res.isConfirmed) {
-                                      showToast(`Evento #${evt.id} cancelado`, 'info');
-                                    }
-                                  }}
-                                >
-                                  <i className="bi bi-x-circle text-danger"></i> Cancelar
-                                </button>
-                              </li>
-                            </ul>
-                          )}
+                          {isDropdownOpen && (() => {
+                            const statusNum = parseInt(evt.estatus, 10);
+                            const isCancelled = statusNum === 0;
+                            const isAuthorized = statusNum === 2;
+                            const isConfirmed = statusNum === 3;
+                            const isFinalized = statusNum === 6;
+                            const canShowRemision = isAuthorized || isConfirmed || isFinalized;
+
+                            return (
+                              <ul className={`slm-table-dropdown shadow ${isDropup ? 'dropup' : ''}`}>
+                                {canEditQuote && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        navigate(`/events/edit/${evt.id}`);
+                                      }}
+                                    >
+                                      <i className="bi bi-pencil text-muted"></i> Editar Cotización
+                                    </button>
+                                  </li>
+                                )}
+                                <li>
+                                  <button
+                                    type="button"
+                                    className="slm-table-dropdown-item"
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      openEventPdfById(evt.id, 'sin-iva');
+                                    }}
+                                  >
+                                    <i className="bi bi-download text-muted"></i> Generar PDF Sin IVA
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    className="slm-table-dropdown-item"
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      openEventPdfById(evt.id, 'con-iva');
+                                    }}
+                                  >
+                                    <i className="bi bi-download text-muted"></i> Generar PDF
+                                  </button>
+                                </li>
+                                <li>
+                                  <button
+                                    type="button"
+                                    className="slm-table-dropdown-item"
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      openEventPdfById(evt.id, 'logistica');
+                                    }}
+                                  >
+                                    <i className="bi bi-download text-muted"></i> Generar PDF Orden Logística
+                                  </button>
+                                </li>
+                                {canShowRemision && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        openEventPdfById(evt.id, 'remision');
+                                      }}
+                                    >
+                                      <i className="bi bi-download text-muted"></i> Generar PDF Remisión
+                                    </button>
+                                  </li>
+                                )}
+                                {canAuthorizeOrPay && !isCancelled && !isAuthorized && !isFinalized && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => handleAuthorizeEvent(evt)}
+                                    >
+                                      <i className="bi bi-check-circle text-muted"></i> Autorizar
+                                    </button>
+                                  </li>
+                                )}
+                                {canAuthorizeOrPay && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        setSelectedPaymentDetails(evt);
+                                      }}
+                                    >
+                                      <i className="bi bi-credit-card text-muted"></i> Ver Detalles de Pago
+                                    </button>
+                                  </li>
+                                )}
+                                {canConfirmQuote && !isCancelled && !isConfirmed && !isFinalized && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => handleConfirmEvent(evt)}
+                                    >
+                                      <i className="bi bi-check-circle text-muted"></i> Confirmar Cotización
+                                    </button>
+                                  </li>
+                                )}
+                                {!isCancelled && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        setSelectedLossNoteEvent(evt);
+                                      }}
+                                    >
+                                      <i className="bi bi-file-earmark-text text-muted"></i> Nota de Pérdida
+                                    </button>
+                                  </li>
+                                )}
+                                {canCompleteEvent && (isAuthorized || isConfirmed) && (
+                                  <li>
+                                    <button
+                                      type="button"
+                                      className="slm-table-dropdown-item text-success"
+                                      onClick={() => handleCompleteEvent(evt)}
+                                    >
+                                      <i className="bi bi-check2-all text-success"></i> Finalizar Evento
+                                    </button>
+                                  </li>
+                                )}
+                                {canManageLifecycle && (
+                                  <>
+                                    <li className="slm-table-dropdown-divider"></li>
+                                    {isCancelled && (
+                                      <li>
+                                        <button
+                                          type="button"
+                                          className="slm-table-dropdown-item text-primary"
+                                          onClick={() => handleUncancelEvent(evt)}
+                                        >
+                                          <i className="bi bi-arrow-counterclockwise text-primary"></i> Des-cancelar
+                                        </button>
+                                      </li>
+                                    )}
+                                    <li>
+                                      <button
+                                        type="button"
+                                        className="slm-table-dropdown-item text-primary"
+                                        onClick={() => handleDuplicateEvent(evt)}
+                                      >
+                                        <i className="bi bi-copy text-primary"></i> Duplicar
+                                      </button>
+                                    </li>
+                                    {!isCancelled && !isFinalized && (
+                                      <li>
+                                        <button
+                                          type="button"
+                                          className="slm-table-dropdown-item text-danger"
+                                          onClick={() => handleCancelEvent(evt)}
+                                        >
+                                          <i className="bi bi-x-circle text-danger"></i> Cancelar
+                                        </button>
+                                      </li>
+                                    )}
+                                  </>
+                                )}
+                              </ul>
+                            );
+                          })()}
                         </div>
                       </div>
                     </td>
@@ -945,154 +1192,32 @@ export default function ListEvents() {
 
       {/* MODAL DETALLES DEL EVENTO */}
       {selectedEventDetails && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1100 }}
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div
-              className="modal-content border-0 shadow-lg"
-              style={{
-                borderRadius: '16px',
-                backgroundColor: 'var(--slm-card-bg)',
-                color: 'var(--slm-text-title)',
-              }}
-            >
-              <div className="modal-header border-0 pb-0">
-                <h5 className="modal-title fw-bold">
-                  Detalles de la Cotización CO-00{selectedEventDetails.id}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setSelectedEventDetails(null)}
-                ></button>
-              </div>
-              <div className="modal-body pt-3">
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Cliente:</p>
-                    <p className="fw-bold">{selectedEventDetails.cliente || 'N/A'}</p>
-                  </div>
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Empresa:</p>
-                    <p className="fw-bold">{selectedEventDetails.empresa || 'N/A'}</p>
-                  </div>
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Teléfono / Email:</p>
-                    <p className="fw-bold">
-                      {selectedEventDetails.num_tel || '-'} / {selectedEventDetails.email || '-'}
-                    </p>
-                  </div>
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Table Solver:</p>
-                    <p className="fw-bold">{selectedEventDetails.agente || 'N/A'}</p>
-                  </div>
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Fecha Evento:</p>
-                    <p className="fw-bold">{formatDateES(selectedEventDetails.fecha_evento)}</p>
-                  </div>
-                  <div className="col-md-6">
-                    <p className="mb-1 text-muted small">Personas / Descuento:</p>
-                    <p className="fw-bold">
-                      {selectedEventDetails.no_personas || 0} personas | {selectedEventDetails.descuento || 0}% desc.
-                    </p>
-                  </div>
-                  <div className="col-12">
-                    <p className="mb-1 text-muted small">Domicilio de Entrega:</p>
-                    <p className="fw-bold">{selectedEventDetails.domicilio_entrega || 'N/A'}</p>
-                  </div>
-                  <div className="col-12">
-                    <p className="mb-1 text-muted small">Domicilio de Recolección:</p>
-                    <p className="fw-bold">{selectedEventDetails.domicilio_recoleccion || 'N/A'}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer border-0">
-                <button
-                  type="button"
-                  className="btn btn-secondary rounded-pill px-4"
-                  onClick={() => setSelectedEventDetails(null)}
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <EventDetailsModal
+          event={selectedEventDetails}
+          userRole={userRole}
+          onClose={() => setSelectedEventDetails(null)}
+          onEdit={(eventId) => navigate(`/events/edit/${eventId}`)}
+        />
       )}
 
       {/* MODAL DETALLES DE PAGO */}
       {selectedPaymentDetails && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1100 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div
-              className="modal-content border-0 shadow-lg"
-              style={{
-                borderRadius: '16px',
-                backgroundColor: 'var(--slm-card-bg)',
-                color: 'var(--slm-text-title)',
-              }}
-            >
-              <div className="modal-header border-0 pb-0">
-                <h5 className="modal-title fw-bold">
-                  Detalles de Pago - CO-00{selectedPaymentDetails.id}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setSelectedPaymentDetails(null)}
-                ></button>
-              </div>
-              <div className="modal-body pt-3">
-                <div className="p-3 bg-light rounded-3 mb-3">
-                  <div className="d-flex justify-content-between mb-2">
-                    <span className="text-muted">Estado del Pago:</span>
-                    {renderPaymentBadge(selectedPaymentDetails)}
-                  </div>
-                  <div className="d-flex justify-content-between mb-2">
-                    <span className="text-muted">Estado del Depósito:</span>
-                    {renderDepositBadge(selectedPaymentDetails)}
-                  </div>
-                  <div className="d-flex justify-content-between mb-2">
-                    <span className="text-muted">Tipo de Pago:</span>
-                    <span className="fw-bold">
-                      {selectedPaymentDetails.tipo_pago === 1
-                        ? 'Muestra'
-                        : selectedPaymentDetails.tipo_pago === 3
-                        ? 'Transferencia'
-                        : selectedPaymentDetails.tipo_pago === 5
-                        ? 'Efectivo'
-                        : selectedPaymentDetails.tipo_pago === 6
-                        ? 'Crédito'
-                        : 'Otro'}
-                    </span>
-                  </div>
-                  <div className="d-flex justify-content-between">
-                    <span className="text-muted">Depósito en Garantía:</span>
-                    <span className="fw-bold">
-                      ${Number(selectedPaymentDetails.deposito || 0).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer border-0">
-                <button
-                  type="button"
-                  className="btn btn-secondary rounded-pill px-4"
-                  onClick={() => setSelectedPaymentDetails(null)}
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <PaymentDetailsModal
+          event={selectedPaymentDetails}
+          userRole={userRole}
+          onClose={() => setSelectedPaymentDetails(null)}
+          onUpdated={fetchEvents}
+        />
+      )}
+
+      {/* MODAL NOTA DE PÉRDIDA */}
+      {selectedLossNoteEvent && (
+        <LossNoteModal
+          event={selectedLossNoteEvent}
+          userRole={userRole}
+          onClose={() => setSelectedLossNoteEvent(null)}
+          onUpdated={fetchEvents}
+        />
       )}
     </div>
   );

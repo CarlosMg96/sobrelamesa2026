@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { showToast, showConfirm } from '../../../../shared/utils/alerts';
 import { authorizeStockProductService } from '../../services/events.service';
+import { calculateItemAmounts } from '../../utils/quoteCalculations';
 
 export default function ProductsTableCard({
     items,
@@ -10,7 +11,8 @@ export default function ProductsTableCard({
     quoteType = 'COTIZACIÓN',
     setQuoteType,
     comments = [],
-    onAddComment
+    onAddComment,
+    onDeleteComment
 }) {
     const [showAddCommentModal, setShowAddCommentModal] = useState(false);
     const [commentText, setCommentText] = useState('');
@@ -67,10 +69,12 @@ export default function ProductsTableCard({
             const item = { ...copy[index] };
             item[field] = value;
 
-            const qty = Number(field === 'cantidad' ? value : item.cantidad) || 0;
-            const price = Number(field === 'precio_producto' ? value : item.precio_producto) || 0;
-            const days = Number(field === 'dias' ? value : item.dias) || 1;
-            const disc = Number(field === 'descuento' ? value : item.descuento) || 0;
+            const { qty, net } = calculateItemAmounts({
+                cantidad: field === 'cantidad' ? value : item.cantidad,
+                precio_producto: field === 'precio_producto' ? value : item.precio_producto,
+                dias: field === 'dias' ? value : item.dias,
+                descuento: field === 'descuento' ? value : item.descuento
+            });
 
             if (field === 'cantidad') {
                 const prodId = item.producto_id || item.id;
@@ -84,7 +88,7 @@ export default function ProductsTableCard({
                 }
             }
 
-            item.subtotal = (qty * price * days) * (1 - disc / 100);
+            item.subtotal = net;
             if (item.row_status !== 'new') {
                 item.row_status = 'modified';
             }
@@ -913,12 +917,13 @@ export default function ProductsTableCard({
                                     <th>COMENTARIO</th>
                                     <th style={{ width: '160px' }}>USUARIO</th>
                                     <th style={{ width: '140px' }}>FECHA</th>
+                                    {onDeleteComment && <th style={{ width: '70px' }} className="text-center">ACCIÓN</th>}
                                 </tr>
                             </thead>
                             <tbody>
                                 {comments.length === 0 ? (
                                     <tr>
-                                        <td colSpan="4" className="text-center py-3 text-muted">
+                                        <td colSpan={onDeleteComment ? 5 : 4} className="text-center py-3 text-muted">
                                             No hay comentarios en este evento.
                                         </td>
                                     </tr>
@@ -931,6 +936,18 @@ export default function ProductsTableCard({
                                             <td className="text-muted">
                                                 {c.created_at ? new Date(c.created_at).toLocaleDateString() : '-'}
                                             </td>
+                                            {onDeleteComment && (
+                                                <td className="text-center">
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-danger rounded-pill px-2 py-0"
+                                                        title="Eliminar comentario"
+                                                        onClick={() => onDeleteComment(c)}
+                                                    >
+                                                        <i className="bi bi-trash"></i>
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     ))
                                 )}

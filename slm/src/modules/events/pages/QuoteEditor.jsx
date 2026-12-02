@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { getCatalogsService, getEventDetailService, saveQuoteService, addCommentService } from '../services/events.service';
+import { getCatalogsService, getEventDetailService, saveQuoteService, addCommentService, deleteCommentService } from '../services/events.service';
 import { checkStockAvailabilityService } from '../../products/services/products.service';
 import { showToast, showAlert, showConfirm } from '../../../shared/utils/alerts';
+import { calculateItemAmounts, calculateQuoteTotals } from '../utils/quoteCalculations';
 import GeneralDataCard from '../components/quote/GeneralDataCard';
 import ProductsTableCard from '../components/quote/ProductsTableCard';
 import FinancialSummaryCard from '../components/quote/FinancialSummaryCard';
@@ -212,7 +213,12 @@ export default function QuoteEditor() {
     const handleAddProductFromModal = (productToAdd) => {
         const nextPos = items.length;
         const qty = productToAdd.cantidad !== undefined ? Number(productToAdd.cantidad) : 0;
-        const sub = (qty * Number(productToAdd.precio_renta) * 1);
+        const { net: sub } = calculateItemAmounts({
+            cantidad: qty,
+            precio_producto: productToAdd.precio_renta,
+            dias: 1,
+            descuento: 0
+        });
 
         const newItem = {
             _uid: `new-prod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -288,6 +294,33 @@ export default function QuoteEditor() {
             ]);
             setNewComment('');
             showToast('Comentario registrado localmente', 'info');
+        }
+    };
+
+    // Eliminar comentario interno
+    const handleDeleteComment = async (comment) => {
+        if (!comment) return;
+        const confirm = await showConfirm({
+            title: '¿Eliminar comentario?',
+            text: 'Esta acción eliminará el comentario interno permanentemente.',
+            confirmButtonText: 'Sí, eliminar',
+            icon: 'warning'
+        });
+        if (!confirm.isConfirmed) return;
+
+        if (comment.isLocal || !comment.id) {
+            setComments(prev => prev.filter(c => c.id !== comment.id));
+            showToast('Comentario eliminado', 'info');
+            return;
+        }
+
+        try {
+            await deleteCommentService(comment.id);
+            setComments(prev => prev.filter(c => c.id !== comment.id));
+            showToast('Comentario eliminado correctamente', 'success');
+        } catch (err) {
+            console.error('Error eliminando comentario:', err);
+            showToast(err?.response?.data?.message || 'Error al eliminar el comentario', 'error');
         }
     };
 
@@ -445,18 +478,14 @@ export default function QuoteEditor() {
         );
     }
 
-    // Total acumulado
-    const activeProducts = items.filter(it => (it.type === 'product' || !it.type) && it.row_status !== 'deleted');
-    let totalRental = 0;
-    activeProducts.forEach(prod => {
-        totalRental += Number(prod.subtotal) || 0;
+    // Total acumulado (motor centralizado)
+    const { activeProducts, grandTotal: accumulatedTotal } = calculateQuoteTotals({
+        items,
+        descuento: formState.descuento,
+        deposito: formState.deposito,
+        lavado_desinfeccion: formState.lavado_desinfeccion,
+        descuento_lavado: formState.descuento_lavado
     });
-    const generalDiscountPercent = Number(formState.descuento) || 0;
-    const costQuotationNet = Math.max(0, totalRental * (1 - generalDiscountPercent / 100));
-    const washAmount = Number(formState.lavado_desinfeccion) || 0;
-    const washDiscountPercent = Number(formState.descuento_lavado) || 0;
-    const washNet = washAmount * (1 - washDiscountPercent / 100);
-    const accumulatedTotal = costQuotationNet + washNet;
 
     return (
         <div className="container-fluid px-4 py-3" style={{ paddingBottom: '90px' }}>
@@ -506,6 +535,7 @@ export default function QuoteEditor() {
                 setQuoteType={(val) => setIsLossNote(val === 'NOTA DE PÉRDIDA')}
                 comments={comments}
                 onAddComment={handleAddComment}
+                onDeleteComment={handleDeleteComment}
             />
 
             {/* Panel 3: Resumen Financiero y Acciones */}
