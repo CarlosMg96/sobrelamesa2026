@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { showToast, showConfirm } from '../../../../shared/utils/alerts';
 import { authorizeStockProductService } from '../../services/events.service';
+import { calculateItemAmounts } from '../../utils/quoteCalculations';
 
 export default function ProductsTableCard({
     items,
@@ -68,10 +69,12 @@ export default function ProductsTableCard({
             const item = { ...copy[index] };
             item[field] = value;
 
-            const qty = Number(field === 'cantidad' ? value : item.cantidad) || 0;
-            const price = Number(field === 'precio_producto' ? value : item.precio_producto) || 0;
-            const days = Number(field === 'dias' ? value : item.dias) || 1;
-            const disc = Number(field === 'descuento' ? value : item.descuento) || 0;
+            const { qty, net } = calculateItemAmounts({
+                cantidad: field === 'cantidad' ? value : item.cantidad,
+                precio_producto: field === 'precio_producto' ? value : item.precio_producto,
+                dias: field === 'dias' ? value : item.dias,
+                descuento: field === 'descuento' ? value : item.descuento
+            });
 
             if (field === 'cantidad') {
                 const prodId = item.producto_id || item.id;
@@ -85,7 +88,7 @@ export default function ProductsTableCard({
                 }
             }
 
-            item.subtotal = (qty * price * days) * (1 - disc / 100);
+            item.subtotal = net;
             if (item.row_status !== 'new') {
                 item.row_status = 'modified';
             }

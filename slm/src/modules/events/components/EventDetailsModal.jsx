@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { getEventDetailService } from '../services/events.service';
 import { openEventPdfById } from '../utils/quotePdfTemplate';
+import { calculateItemAmounts, calculateQuoteTotals } from '../utils/quoteCalculations';
 import { showToast } from '../../../shared/utils/alerts';
 import '../styles/eventModals.css';
 
@@ -99,54 +100,17 @@ export default function EventDetailsModal({ event, userRole, onClose }) {
     return { quoteUrl: baseQuote, logisticsUrl: baseLogistics };
   }, [evt?.id, evt?.url_seguimiento]);
 
-  const totals = useMemo(() => {
-    let subtotal = 0;
-    let subtotalSinDesc = 0;
-    let costoServicios = 0;
-
-    products.forEach((p) => {
-      const qty = Number(p.cantidad) || 0;
-      const price = Number(p.precio_producto) || 0;
-      const days = Number(p.dias) || 1;
-      const disc = Number(p.descuento) || 0;
-      const cat = String(p.categoria || '').toUpperCase();
-      const gross = qty * price * days;
-      const net = disc > 0 ? gross - gross * (disc / 100) : gross;
-
-      if (cat === 'SERVICIOS') {
-        const srvGross = qty * price;
-        costoServicios += disc > 0 ? srvGross - srvGross * (disc / 100) : srvGross;
-      }
-
-      subtotal += net;
-      subtotalSinDesc += gross;
-    });
-
-    const discountPct = Number(evt?.descuento) || 0;
-    const discountAmount = discountPct > 0 ? subtotal * (discountPct / 100) : 0;
-    const hasDeposit = Number(evt?.deposito) === 1;
-    const depositAmount = hasDeposit
-      ? Math.max(0, subtotalSinDesc - costoServicios) * 0.35
-      : 0;
-
-    const baseConIva = Math.max(0, subtotal - discountAmount);
-    const subtotalSinIva = baseConIva / 1.16;
-    const ivaAmount = baseConIva - subtotalSinIva;
-    const totalConIva = baseConIva + depositAmount;
-    const totalSinIva = subtotalSinIva + depositAmount;
-
-    return {
-      subtotal: baseConIva,
-      subtotalSinIva,
-      discountPct,
-      discountAmount,
-      hasDeposit,
-      depositAmount,
-      ivaAmount,
-      totalConIva,
-      totalSinIva,
-    };
-  }, [products, evt?.descuento, evt?.deposito]);
+  const totals = useMemo(
+    () =>
+      calculateQuoteTotals({
+        items: products,
+        descuento: evt?.descuento,
+        deposito: evt?.deposito,
+        lavado_desinfeccion: evt?.lavado_desinfeccion,
+        descuento_lavado: evt?.descuento_lavado,
+      }),
+    [products, evt?.descuento, evt?.deposito, evt?.lavado_desinfeccion, evt?.descuento_lavado]
+  );
 
   const handleCopy = async (text, label) => {
     if (!text) return;
@@ -329,14 +293,10 @@ export default function EventDetailsModal({ event, userRole, onClose }) {
                             );
                           }
 
-                          const qty = Number(row.cantidad) || 0;
-                          const unitPrice = Number(row.precio_producto) || 0;
-                          const displayPrice = showSinIva ? unitPrice / 1.16 : unitPrice;
-                          const days = Number(row.dias) || 1;
+                          const { qty, unitPrice: displayPrice, days, disc, net: lineTotal } = calculateItemAmounts(row, {
+                            showSinIva,
+                          });
                           const permanencia = Number(row.permanencia) || 1;
-                          const disc = Number(row.descuento) || 0;
-                          const lineGross = qty * displayPrice * days;
-                          const lineTotal = disc > 0 ? lineGross - lineGross * (disc / 100) : lineGross;
                           const reposicion = Number(row.precio_reposicion) || 0;
                           const imgSrc = row.imagen
                             ? `https://sobre-la-mesa.com/images/productos/${row.imagen}`
