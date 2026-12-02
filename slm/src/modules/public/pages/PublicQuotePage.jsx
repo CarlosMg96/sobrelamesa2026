@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { showAlert, showToast } from '../../../shared/utils/alerts';
 import SignaturePadCanvas from '../components/SignaturePadCanvas';
 import {
@@ -32,10 +32,10 @@ const PublicQuotePage = () => {
     const [quoteData, setQuoteData] = useState(null);
 
     const [policiesOpen, setPoliciesOpen] = useState(false);
-    const [correctDatos, setCorrectDatos] = useState(false);
+    const [signatureModalOpen, setSignatureModalOpen] = useState(false);
+    const [correctDatos, setCorrectDatos] = useState(true);
     const [acceptPoliticas, setAcceptPoliticas] = useState(false);
     const [signatureEmpty, setSignatureEmpty] = useState(true);
-    const [showResignForm, setShowResignForm] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [lightboxItem, setLightboxItem] = useState(null);
 
@@ -51,9 +51,12 @@ const PublicQuotePage = () => {
             const response = await getPublicQuote(token);
             if (response?.status === 200 && response?.data) {
                 setQuoteData(response.data);
-                setCorrectDatos(Boolean(response.data.event?.correct_datos));
+                setCorrectDatos(
+                    response.data.event?.correct_datos !== undefined
+                        ? Boolean(response.data.event.correct_datos) || !response.data.event?.is_quote_signed
+                        : true
+                );
                 setAcceptPoliticas(Boolean(response.data.event?.accept_politicas));
-                setShowResignForm(!response.data.event?.is_quote_signed);
             } else {
                 setErrorMessage(
                     response?.message || 'No se encontró la cotización solicitada.'
@@ -100,7 +103,8 @@ const PublicQuotePage = () => {
             if (res?.status === 200 && res?.data) {
                 signaturePadRef.current.clear();
                 setSignatureEmpty(true);
-                setShowResignForm(false);
+                setSignatureModalOpen(false);
+                setPoliciesOpen(false);
                 setQuoteData((prev) =>
                     prev
                         ? {
@@ -627,58 +631,101 @@ const PublicQuotePage = () => {
                         </div>
                     </div>
 
-                    {/* Acciones PDF / Imprimir / Políticas */}
-                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 py-3 border-top border-bottom mb-4 slm-no-print">
-                        <div className="d-flex flex-wrap gap-2">
-                            <a
-                                href={pdfUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-outline-dark btn-sm px-3 py-2"
-                            >
-                                <i className="bi bi-file-earmark-pdf me-2" />
-                                Descargar PDF
-                            </a>
-                            <button
-                                type="button"
-                                className="btn btn-outline-secondary btn-sm px-3 py-2"
-                                onClick={() => window.print()}
-                            >
-                                <i className="bi bi-printer me-2" />
-                                Imprimir
-                            </button>
+                    {/* Vista previa de firma registrada (si ya fue firmada) */}
+                    {event.is_quote_signed && (
+                        <div className="slm-signature-card mb-4">
+                            <div className="text-center py-2">
+                                <div className="slm-signed-preview mb-2">
+                                    {signatureImgUrl && (
+                                        <img
+                                            src={signatureImgUrl}
+                                            alt="Firma del cliente"
+                                        />
+                                    )}
+                                    <div className="border-top w-100 mt-2 pt-2 text-center">
+                                        <div className="fw-bold text-dark small">
+                                            {clientDisplayName}
+                                        </div>
+                                        <div className="text-success small">
+                                            <i className="bi bi-check-circle-fill me-1" />
+                                            {event.status_firmas || 'Cotización Firmada'}
+                                        </div>
+                                    </div>
+                                </div>
+                                <p className="text-muted small mb-0">
+                                    Cotización #{event.folio} aceptada conforme a las políticas de Sobre La Mesa.
+                                </p>
+                            </div>
                         </div>
-                        <div className="d-flex flex-wrap gap-2">
+                    )}
+
+                    {/* Barra inferior de acciones (idéntica al diseño legacy) */}
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top slm-no-print">
+                        <a
+                            href={pdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-outline-secondary px-3 py-2 d-inline-flex align-items-center gap-2"
+                            style={{ borderRadius: '8px', fontSize: '0.88rem' }}
+                        >
+                            <i className="bi bi-printer" />
+                            <span>Imprimir / Generar PDF</span>
+                        </a>
+
+                        <div className="d-flex align-items-center gap-2">
                             <button
                                 type="button"
-                                className="btn btn-outline-secondary btn-sm px-3 py-2"
-                                onClick={() => setPoliciesOpen((v) => !v)}
+                                className="btn btn-light border px-3 py-2 d-inline-flex align-items-center gap-2"
+                                style={{ borderRadius: '8px', fontSize: '0.88rem' }}
+                                onClick={() => setPoliciesOpen(true)}
                             >
-                                <i className="bi bi-file-text me-2" />
-                                {policiesOpen
-                                    ? 'Ocultar Políticas'
-                                    : 'Leer Políticas Aquí'}
+                                <i className="bi bi-file-earmark-text" />
+                                <span>Ver Políticas</span>
                             </button>
-                            <Link
-                                to="/web_politicas"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-link btn-sm text-decoration-none slm-brand-accent fw-semibold"
+                            <button
+                                type="button"
+                                className="btn px-4 py-2 text-white fw-semibold d-inline-flex align-items-center gap-2"
+                                style={{
+                                    backgroundColor: '#5f5a3f',
+                                    borderColor: '#5f5a3f',
+                                    borderRadius: '8px',
+                                    fontSize: '0.88rem',
+                                }}
+                                onClick={() => setPoliciesOpen(true)}
                             >
-                                Abrir Políticas en nueva pestaña{' '}
-                                <i className="bi bi-box-arrow-up-right ms-1" />
-                            </Link>
+                                <i className="bi bi-pen" />
+                                <span>{event.is_quote_signed ? 'Volver a Firmar' : 'Firmar Cotización'}</span>
+                            </button>
                         </div>
                     </div>
+                </div>
+            </div>
 
-                    {/* Acordeón de políticas */}
-                    {policiesOpen && (
-                        <div className="border rounded-4 p-4 mb-4 bg-light-subtle slm-no-print">
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <h5 className="fw-bold text-dark mb-0">
-                                    <i className="bi bi-shield-check me-2 slm-brand-accent" />
-                                    Políticas de Servicio
-                                </h5>
+            {/* Modal Paso 1: Políticas de Servicio (idéntico a la captura) */}
+            {policiesOpen && (
+                <div
+                    className="modal fade show d-block slm-no-print"
+                    tabIndex="-1"
+                    role="dialog"
+                    aria-modal="true"
+                    style={{ backgroundColor: 'rgba(15, 23, 42, 0.58)', zIndex: 1060 }}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setPoliciesOpen(false);
+                    }}
+                >
+                    <div
+                        className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
+                        style={{ maxWidth: '720px' }}
+                    >
+                        <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
+                            <div className="modal-header border-bottom px-4 py-3">
+                                <h6 className="modal-title fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
+                                    <i
+                                        className="bi bi-file-earmark-text-fill"
+                                        style={{ color: '#9a8f5d', fontSize: '1.1rem' }}
+                                    />
+                                    <span>Políticas de Servicio</span>
+                                </h6>
                                 <button
                                     type="button"
                                     className="btn-close"
@@ -686,21 +733,25 @@ const PublicQuotePage = () => {
                                     onClick={() => setPoliciesOpen(false)}
                                 />
                             </div>
-                            <div className="slm-policies-body">
+
+                            <div
+                                className="modal-body px-4 py-3 text-dark"
+                                style={{ maxHeight: '60vh', overflowY: 'auto', fontSize: '0.84rem', lineHeight: 1.55 }}
+                            >
                                 {policies && policies.length > 0 ? (
                                     policies.map((item) => {
                                         if (item.type_politicas === 'Titulo') {
                                             return (
-                                                <h1 key={item.id}>
+                                                <h5 key={item.id} className="fw-bold text-center text-uppercase mb-3">
                                                     {item.politicas}
-                                                </h1>
+                                                </h5>
                                             );
                                         }
                                         if (item.type_politicas === 'Subtitulo') {
                                             return (
-                                                <h2 key={item.id}>
+                                                <h6 key={item.id} className="fw-bold text-uppercase mt-3 mb-2">
                                                     {item.politicas}
-                                                </h2>
+                                                </h6>
                                             );
                                         }
                                         return (
@@ -714,165 +765,176 @@ const PublicQuotePage = () => {
                                     })
                                 ) : (
                                     <p className="text-muted mb-0">
-                                        Consulta las políticas completas en la
-                                        sección oficial de Sobre La Mesa.
+                                        Consulta las políticas completas en la sección oficial de Sobre La Mesa.
                                     </p>
                                 )}
                             </div>
-                        </div>
-                    )}
 
-                    {/* Sección de firma y confirmación */}
-                    <div className="slm-signature-card">
-                        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                            <h5 className="fw-bold text-dark mb-0">
-                                <i className="bi bi-pen me-2 slm-brand-accent" />
-                                Aceptación y Firma de Cotización
-                            </h5>
-                            {event.is_quote_signed && !showResignForm && (
+                            <div className="modal-footer border-top px-4 py-3 d-block">
+                                <div className="form-check mb-3">
+                                    <input
+                                        className="form-check-input"
+                                        type="checkbox"
+                                        id="modalAcceptPoliticas"
+                                        checked={acceptPoliticas}
+                                        onChange={(e) => setAcceptPoliticas(e.target.checked)}
+                                    />
+                                    <label
+                                        className="form-check-label fw-semibold text-dark small"
+                                        htmlFor="modalAcceptPoliticas"
+                                    >
+                                        He leído y acepto las Políticas de Servicio
+                                    </label>
+                                </div>
+                                <div className="d-flex justify-content-end gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-light border px-3 py-2 small fw-semibold"
+                                        style={{ borderRadius: '8px' }}
+                                        onClick={() => setPoliciesOpen(false)}
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn px-4 py-2 small fw-semibold text-white d-inline-flex align-items-center gap-2"
+                                        style={{
+                                            backgroundColor: acceptPoliticas ? '#5f5a3f' : '#c5c2b2',
+                                            borderColor: acceptPoliticas ? '#5f5a3f' : '#c5c2b2',
+                                            borderRadius: '8px',
+                                        }}
+                                        disabled={!acceptPoliticas}
+                                        onClick={() => {
+                                            setPoliciesOpen(false);
+                                            setSignatureModalOpen(true);
+                                        }}
+                                    >
+                                        <span>Aceptar y Continuar a Firmar</span>
+                                        <i className="bi bi-arrow-right" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Paso 2: Canvas de Firma */}
+            {signatureModalOpen && (
+                <div
+                    className="modal fade show d-block slm-no-print"
+                    tabIndex="-1"
+                    role="dialog"
+                    aria-modal="true"
+                    style={{ backgroundColor: 'rgba(15, 23, 42, 0.58)', zIndex: 1065 }}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !submitting) setSignatureModalOpen(false);
+                    }}
+                >
+                    <div
+                        className="modal-dialog modal-lg modal-dialog-centered"
+                        style={{ maxWidth: '640px' }}
+                    >
+                        <form
+                            onSubmit={handleSignSubmit}
+                            className="modal-content border-0 shadow-lg"
+                            style={{ borderRadius: '14px' }}
+                        >
+                            <div className="modal-header border-bottom px-4 py-3">
+                                <h6 className="modal-title fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
+                                    <i className="bi bi-pen-fill" style={{ color: '#9a8f5d' }} />
+                                    <span>Firmar Cotización #{event.folio}</span>
+                                </h6>
                                 <button
                                     type="button"
-                                    className="btn btn-outline-secondary btn-sm slm-no-print"
-                                    onClick={() => setShowResignForm(true)}
-                                >
-                                    <i className="bi bi-arrow-repeat me-1" />
-                                    Volver a firmar
-                                </button>
-                            )}
-                        </div>
-
-                        {event.is_quote_signed && !showResignForm ? (
-                            <div className="text-center py-3">
-                                <div className="slm-signed-preview mb-3">
-                                    {signatureImgUrl && (
-                                        <img
-                                            src={signatureImgUrl}
-                                            alt="Firma del cliente"
-                                        />
-                                    )}
-                                    <div className="border-top w-100 mt-2 pt-2 text-center">
-                                        <div className="fw-bold text-dark small">
-                                            {clientDisplayName}
-                                        </div>
-                                        <div className="text-success small">
-                                            <i className="bi bi-check-circle-fill me-1" />
-                                            {event.status_firmas ||
-                                                'Cotización Firmada'}
-                                        </div>
-                                    </div>
-                                </div>
-                                <p className="text-muted small mb-0">
-                                    Cotización #{event.folio} aceptada conforme a
-                                    las políticas de Sobre La Mesa.
-                                </p>
+                                    className="btn-close"
+                                    aria-label="Cerrar firma"
+                                    disabled={submitting}
+                                    onClick={() => setSignatureModalOpen(false)}
+                                />
                             </div>
-                        ) : (
-                            <form
-                                onSubmit={handleSignSubmit}
-                                className="slm-no-print"
-                            >
-                                <div className="mb-3">
-                                    <div className="form-check mb-2">
-                                        <input
-                                            className="form-check-input"
-                                            type="checkbox"
-                                            id="quoteCorrectDatos"
-                                            checked={correctDatos}
-                                            onChange={(e) =>
-                                                setCorrectDatos(e.target.checked)
-                                            }
-                                        />
-                                        <label
-                                            className="form-check-label text-dark"
-                                            htmlFor="quoteCorrectDatos"
-                                        >
-                                            Confirmo que mis datos son correctos
-                                            (fechas, horarios, direcciones y
-                                            artículos).
-                                        </label>
-                                    </div>
-                                    <div className="form-check">
-                                        <input
-                                            className="form-check-input"
-                                            type="checkbox"
-                                            id="quoteAcceptPoliticas"
-                                            checked={acceptPoliticas}
-                                            onChange={(e) =>
-                                                setAcceptPoliticas(
-                                                    e.target.checked
-                                                )
-                                            }
-                                        />
-                                        <label
-                                            className="form-check-label text-dark"
-                                            htmlFor="quoteAcceptPoliticas"
-                                        >
-                                            Acepto las{' '}
-                                            <button
-                                                type="button"
-                                                className="btn btn-link p-0 align-baseline slm-brand-accent fw-semibold"
-                                                onClick={() =>
-                                                    setPoliciesOpen(true)
-                                                }
-                                            >
-                                                políticas de Sobre La Mesa
-                                            </button>
-                                            .
-                                        </label>
-                                    </div>
-                                </div>
+
+                            <div className="modal-body px-4 py-3">
+                                <p className="small text-muted mb-3">
+                                    Dibuja tu firma dentro del recuadro para confirmar y aceptar la cotización.
+                                </p>
 
                                 <div className="mb-3">
                                     <SignaturePadCanvas
                                         ref={signaturePadRef}
                                         disabled={submitting}
-                                        onChange={(empty) =>
-                                            setSignatureEmpty(empty)
-                                        }
+                                        onChange={(empty) => setSignatureEmpty(empty)}
                                     />
                                 </div>
 
-                                <div className="d-flex justify-content-end gap-2">
-                                    {event.is_quote_signed && (
-                                        <button
-                                            type="button"
-                                            className="btn btn-light"
-                                            onClick={() =>
-                                                setShowResignForm(false)
-                                            }
-                                            disabled={submitting}
-                                        >
-                                            Cancelar
-                                        </button>
-                                    )}
+                                <div className="form-check">
+                                    <input
+                                        className="form-check-input"
+                                        type="checkbox"
+                                        id="modalCorrectDatos"
+                                        checked={correctDatos}
+                                        onChange={(e) => setCorrectDatos(e.target.checked)}
+                                    />
+                                    <label
+                                        className="form-check-label small text-dark"
+                                        htmlFor="modalCorrectDatos"
+                                    >
+                                        Confirmo que mis datos son correctos (fechas, horarios, direcciones y artículos).
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div className="modal-footer border-top px-4 py-3 d-flex justify-content-between">
+                                <button
+                                    type="button"
+                                    className="btn btn-link text-decoration-none text-secondary small px-0"
+                                    disabled={submitting}
+                                    onClick={() => {
+                                        setSignatureModalOpen(false);
+                                        setPoliciesOpen(true);
+                                    }}
+                                >
+                                    <i className="bi bi-arrow-left me-1" />
+                                    Volver a Políticas
+                                </button>
+                                <div className="d-flex gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-light border px-3 py-2 small fw-semibold"
+                                        style={{ borderRadius: '8px' }}
+                                        disabled={submitting}
+                                        onClick={() => setSignatureModalOpen(false)}
+                                    >
+                                        Cancelar
+                                    </button>
                                     <button
                                         type="submit"
-                                        className="btn slm-btn-brand px-4 py-2"
-                                        disabled={
-                                            submitting ||
-                                            !correctDatos ||
-                                            !acceptPoliticas ||
-                                            signatureEmpty
-                                        }
+                                        className="btn px-4 py-2 small fw-semibold text-white d-inline-flex align-items-center gap-2"
+                                        style={{
+                                            backgroundColor: '#5f5a3f',
+                                            borderColor: '#5f5a3f',
+                                            borderRadius: '8px',
+                                        }}
+                                        disabled={submitting || !correctDatos || !acceptPoliticas || signatureEmpty}
                                     >
                                         {submitting ? (
                                             <>
-                                                <span className="spinner-border spinner-border-sm me-2" />
-                                                Guardando firma...
+                                                <span className="spinner-border spinner-border-sm" />
+                                                <span>Guardando firma...</span>
                                             </>
                                         ) : (
                                             <>
-                                                <i className="bi bi-check2-circle me-2" />
-                                                Aceptar y Firmar Cotización
+                                                <i className="bi bi-check2-circle" />
+                                                <span>Confirmar y Firmar</span>
                                             </>
                                         )}
                                     </button>
                                 </div>
-                            </form>
-                        )}
+                            </div>
+                        </form>
                     </div>
                 </div>
-            </div>
+            )}
 
             {/* Lightbox de producto */}
             {lightboxItem && (
