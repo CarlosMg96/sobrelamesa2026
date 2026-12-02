@@ -1,6 +1,6 @@
-import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { legacyDecrypt } from "../../../utils/legacyCrypto";
 import {
     PublicEventInfo,
     PublicLogisticsItem,
@@ -14,9 +14,6 @@ import {
     SignResult,
 } from "../interfaces/public.interface";
 import { PublicRepositoryInterface } from "../repository/public.repository.interface";
-
-const LEGACY_SECRET_KEY = process.env.LEGACY_SECRET_KEY || "1To5!!2019*123";
-const LEGACY_SECRET_IV = process.env.LEGACY_SECRET_IV || "11670059";
 
 export const FIRMAS_DIR = path.resolve(process.cwd(), "uploads", "firmas");
 export const FIRMAS_LOGISTICA_DIR = path.resolve(
@@ -44,37 +41,10 @@ export class PublicService {
      * Descifra tokens legados generados con PHP openssl_encrypt('AES-256-CBC')
      */
     decryptLegacyToken(token: string): number | null {
-        try {
-            const keyHex = crypto
-                .createHash("sha256")
-                .update(LEGACY_SECRET_KEY)
-                .digest("hex")
-                .slice(0, 32);
-            const ivHex = crypto
-                .createHash("sha256")
-                .update(LEGACY_SECRET_IV)
-                .digest("hex")
-                .slice(0, 16);
-
-            const innerBase64 = Buffer.from(token, "base64").toString("utf8");
-            if (!innerBase64) return null;
-
-            const decipher = crypto.createDecipheriv(
-                "aes-256-cbc",
-                Buffer.from(keyHex, "utf8"),
-                Buffer.from(ivHex, "utf8")
-            );
-            let decrypted = decipher.update(innerBase64, "base64", "utf8");
-            decrypted += decipher.final("utf8");
-
-            const trimmed = decrypted.trim();
-            if (/^\d+$/.test(trimmed)) {
-                return Number(trimmed);
-            }
-            return null;
-        } catch {
-            return null;
-        }
+        const decrypted = legacyDecrypt(token);
+        if (!decrypted) return null;
+        const trimmed = decrypted.trim();
+        return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
     }
 
     /**
