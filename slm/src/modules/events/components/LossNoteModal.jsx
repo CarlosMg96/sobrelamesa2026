@@ -3,6 +3,7 @@ import {
   getLossNoteService,
   updateQuantityReceivedService,
 } from '../services/events.service';
+import { openEventPdfById } from '../utils/quotePdfTemplate';
 import { showToast } from '../../../shared/utils/alerts';
 import '../styles/eventModals.css';
 
@@ -278,7 +279,14 @@ export default function LossNoteModal({ event, userRole, onClose, onUpdated }) {
             )}
           </div>
 
-          <div className="modal-footer slm-event-modal-footer">
+          <div className="modal-footer slm-event-modal-footer d-flex justify-content-between">
+            <button
+              type="button"
+              className="btn btn-primary rounded-pill px-4 fw-semibold"
+              onClick={() => openEventPdfById(event.id, 'faltantes')}
+            >
+              <i className="bi bi-file-earmark-pdf me-1"></i> Generar PDF Faltantes
+            </button>
             <button
               type="button"
               className="btn btn-warning rounded-pill px-4 fw-semibold"

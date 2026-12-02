@@ -4,6 +4,7 @@ import {
     resolveEventPdfData,
     getEventPdfUrl
 } from '../../utils/quotePdfTemplate';
+import { calculateQuoteTotals } from '../../utils/quoteCalculations';
 
 const PDF_LABELS = {
     'con-iva': 'PDF con IVA',
@@ -39,26 +40,17 @@ export default function FinancialSummaryCard({
         }
     }, [formState.id]);
 
-    const activeProducts = items.filter(it => (it.type === 'product' || !it.type) && it.row_status !== 'deleted');
-
-    // Costo cotización (suma de subtotales de productos)
-    let totalRental = 0;
-    activeProducts.forEach(prod => {
-        totalRental += Number(prod.subtotal) || 0;
+    const {
+        costQuotationNet,
+        washNet,
+        grandTotal
+    } = calculateQuoteTotals({
+        items,
+        descuento: formState.descuento,
+        deposito: formState.deposito,
+        lavado_desinfeccion: formState.lavado_desinfeccion,
+        descuento_lavado: formState.descuento_lavado
     });
-
-    // Descuento general del evento
-    const generalDiscountPercent = Number(formState.descuento) || 0;
-    const generalDiscountAmount = totalRental * (generalDiscountPercent / 100);
-    const costQuotationNet = Math.max(0, totalRental - generalDiscountAmount);
-
-    // Costo de lavado
-    const washAmount = Number(formState.lavado_desinfeccion) || 0;
-    const washDiscountPercent = Number(formState.descuento_lavado) || 0;
-    const washNet = washAmount * (1 - washDiscountPercent / 100);
-
-    // Total de venta
-    const grandTotal = costQuotationNet + washNet;
 
     // Datos resueltos para mensaje de WhatsApp
     const pdfData = resolveEventPdfData({ formState, items, catalogs });

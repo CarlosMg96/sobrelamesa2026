@@ -1,0 +1,369 @@
+/* Estilos públicos de Sobre La Mesa (Cotización, Orden Logística y Políticas) */
+
+.slm-public-page {
+    min-height: 100vh;
+    background-color: #f8fafc;
+    color: #334155;
+    padding: 2rem 1rem 3.5rem;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.slm-public-container {
+    max-width: 1060px;
+    margin: 0 auto;
+}
+
+.slm-public-container--narrow {
+    max-width: 900px;
+}
+
+.slm-public-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
+    padding: 2.25rem 2.5rem;
+}
+
+.slm-brand-accent {
+    color: #878059;
+}
+
+.slm-bg-brand-light {
+    background-color: #fcfbf7;
+    border: 1px solid #efeadd;
+}
+
+.slm-btn-brand {
+    background-color: #878059;
+    color: #ffffff;
+    border: 1px solid #878059;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.2s ease-in-out;
+}
+
+.slm-btn-brand:hover:not(:disabled) {
+    background-color: #6e6847;
+    border-color: #6e6847;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(135, 128, 89, 0.25);
+}
+
+.slm-btn-brand:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.slm-public-logo {
+    max-height: 92px;
+    width: auto;
+    object-fit: contain;
+}
+
+.slm-folio-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.slm-folio-number {
+    font-size: 2rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.15;
+    margin: 0.35rem 0;
+}
+
+.slm-info-box {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem;
+    height: 100%;
+}
+
+.slm-info-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #878059;
+    margin-bottom: 0.85rem;
+}
+
+/* Tabla de productos */
+.slm-table-wrapper {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.slm-table-premium {
+    margin-bottom: 0;
+}
+
+.slm-table-premium thead th {
+    background-color: #f1f5f9;
+    color: #475569;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.slm-table-premium tbody td {
+    padding: 0.9rem 1rem;
+    vertical-align: middle;
+    border-color: #f1f5f9;
+}
+
+.slm-product-thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background-color: #ffffff;
+    cursor: zoom-in;
+    transition: transform 0.15s ease;
+}
+
+.slm-product-thumb:hover {
+    transform: scale(1.05);
+}
+
+.slm-row-section td {
+    background-color: #f8fafc !important;
+    color: #1e293b;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    padding: 0.85rem 1rem !important;
+}
+
+.slm-row-note td {
+    background-color: #fffef9 !important;
+    color: #64748b;
+    font-style: italic;
+    text-align: center;
+    padding: 0.75rem 1rem !important;
+}
+
+/* Firma digital */
+.slm-signature-card {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1.5rem;
+}
+
+.slm-signature-canvas-wrap {
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    background-color: #f8fafc;
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.slm-signature-canvas {
+    display: block;
+    width: 100%;
+    height: 200px;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.slm-signature-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    user-select: none;
+}
+
+.slm-signed-preview {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+}
+
+.slm-signed-preview img {
+    max-height: 150px;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+/* Políticas dinámicas */
+.slm-policies-body {
+    color: #334155;
+    line-height: 1.75;
+    font-size: 0.98rem;
+}
+
+.slm-policies-body h1 {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 1.75rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 0.45rem;
+}
+
+.slm-policies-body h1:first-child {
+    margin-top: 0;
+}
+
+.slm-policies-body h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-top: 1.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.slm-policies-body p {
+    margin-bottom: 1rem;
+    color: #475569;
+}
+
+.slm-policies-body ul,
+.slm-policies-body ol {
+    margin-left: 1.4rem;
+    margin-bottom: 1.1rem;
+    color: #475569;
+}
+
+.slm-policies-body li {
+    margin-bottom: 0.4rem;
+}
+
+.slm-policies-body table {
+    width: 100%;
+    margin-bottom: 1.25rem;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+
+.slm-policies-body table th,
+.slm-policies-body table td {
+    padding: 0.65rem 0.85rem;
+    border: 1px solid #e2e8f0;
+    text-align: left;
+}
+
+.slm-policies-body table th {
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-weight: 600;
+}
+
+/* Lightbox de imagen de producto */
+.slm-lightbox-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.75);
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.slm-lightbox-content {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 1rem;
+    max-width: 560px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+}
+
+.slm-lightbox-content img {
+    max-height: 70vh;
+    max-width: 100%;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+/* Responsive móvil */
+@media (max-width: 768px) {
+    .slm-public-page {
+        padding: 1rem 0.65rem 2.5rem;
+    }
+
+    .slm-public-card {
+        padding: 1.25rem 1rem;
+        border-radius: 12px;
+    }
+
+    .slm-public-logo {
+        max-height: 64px;
+    }
+
+    .slm-folio-number {
+        font-size: 1.55rem;
+    }
+
+    .slm-table-premium thead th,
+    .slm-table-premium tbody td {
+        padding: 0.65rem 0.55rem;
+        font-size: 0.85rem;
+    }
+
+    .slm-product-thumb {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* Impresión limpia */
+@media print {
+    .slm-public-page {
+        background: #ffffff !important;
+        padding: 0 !important;
+    }
+
+    .slm-public-container,
+    .slm-public-container--narrow {
+        max-width: 100% !important;
+    }
+
+    .slm-public-card {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+
+    .slm-no-print {
+        display: none !important;
+    }
+}

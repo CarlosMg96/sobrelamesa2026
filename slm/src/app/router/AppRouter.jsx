@@ -17,6 +17,11 @@ import ClientEventsPage from '../../modules/client_events/pages/ClientEventsPage
 import IncomePage from '../../modules/income/pages/IncomePage';
 import UsersPage from '../../modules/users/pages/UsersPage';
 import WarehouseEventsPage from '../../modules/warehouse/pages/WarehouseEventsPage';
+import ReportsPage from '../../modules/reports/pages/ReportsPage';
+import SettingsPage from '../../modules/settings/pages/SettingsPage';
+import PublicQuotePage from '../../modules/public/pages/PublicQuotePage';
+import PublicLogisticsPage from '../../modules/public/pages/PublicLogisticsPage';
+import PublicPoliciesPage from '../../modules/public/pages/PublicPoliciesPage';
 
 function PublicRoute({ children }) {
   const { user } = useAuth();
@@ -34,7 +39,13 @@ function PrivateRoute({ children }) {
 export function AppRouter() {
   return (
     <Routes>
-      {/* Rutas públicas */}
+      {/* Vistas públicas accesibles con o sin sesión (clientes y previsualización) */}
+      <Route path="/cotizacion/:token" element={<PublicQuotePage />} />
+      <Route path="/cotizacion_web/:token" element={<PublicQuotePage />} />
+      <Route path="/orden_logistica/:token" element={<PublicLogisticsPage />} />
+      <Route path="/web_politicas" element={<PublicPoliciesPage />} />
+
+      {/* Rutas solo para usuarios no autenticados */}
       <Route element={<PublicRoute><PublicLayout /></PublicRoute>}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/events/quote" element={<Quote />} />
@@ -56,6 +67,8 @@ export function AppRouter() {
         <Route path="/income" element={<IncomePage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/events/warehouse" element={<WarehouseEventsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>
   );

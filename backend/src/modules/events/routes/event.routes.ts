@@ -57,11 +57,13 @@ router.get("/v1/payment-evidence/:filename", (req, res) => eventController.getPa
 router.get("/pdf/sin-iva/:id", (req, res) => eventController.generateEventPdf(req, res, "sin-iva"));
 router.get("/pdf/logistica/:id", (req, res) => eventController.generateEventPdf(req, res, "logistica"));
 router.get("/pdf/remision/:id", (req, res) => eventController.generateEventPdf(req, res, "remision"));
+router.get("/pdf/faltantes/:id", (req, res) => eventController.generateEventPdf(req, res, "faltantes"));
 router.get("/pdf/:id", (req, res) => eventController.generateEventPdf(req, res, "con-iva"));
 
 router.get("/v1/pdf/sin-iva/:id", (req, res) => eventController.generateEventPdf(req, res, "sin-iva"));
 router.get("/v1/pdf/logistica/:id", (req, res) => eventController.generateEventPdf(req, res, "logistica"));
 router.get("/v1/pdf/remision/:id", (req, res) => eventController.generateEventPdf(req, res, "remision"));
+router.get("/v1/pdf/faltantes/:id", (req, res) => eventController.generateEventPdf(req, res, "faltantes"));
 router.get("/v1/pdf/:id", (req, res) => eventController.generateEventPdf(req, res, "con-iva"));
 
 export default router;

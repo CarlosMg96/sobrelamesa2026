@@ -1,5 +1,6 @@
 import { EventRepository, EventQueryParams } from "./event.repository";
 import { getActiveBlockedHolidaysMap } from "../utils/holidays";
+import { legacyEncrypt } from "../../../utils/legacyCrypto";
 import {
     Event,
     EventDetailResponse,
@@ -317,8 +318,8 @@ export class EventsMySQLRepository implements EventRepository {
             const newId = result.insertId;
             if (!newId) return null;
 
-            const eventIdEncrypted = bcrypt.hashSync(newId.toString(), 10);
-            const urlCotizacion = `${FRONTEND_URL}cotizacion/${encodeURIComponent(eventIdEncrypted)}`;
+            const eventIdEncrypted = legacyEncrypt(newId);
+            const urlCotizacion = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${eventIdEncrypted}`;
 
             const sqlUpdate = `UPDATE evento SET url_seguimiento = ? WHERE id = ?`;
             await db.query(sqlUpdate, [urlCotizacion, newId]);
@@ -1028,7 +1029,7 @@ export class EventsMySQLRepository implements EventRepository {
 
                 eventId = insertRes.insertId;
 
-                const shortHash = Buffer.from(String(eventId)).toString('base64');
+                const shortHash = legacyEncrypt(eventId);
                 const urlSeguimiento = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${shortHash}`;
                 await poolConn.query(`UPDATE evento SET url_seguimiento = ? WHERE id = ?`, [urlSeguimiento, eventId]);
             }
@@ -1663,7 +1664,7 @@ export class EventsMySQLRepository implements EventRepository {
             );
 
             const newEventId = insertRes.insertId;
-            const shortHash = Buffer.from(String(newEventId)).toString('base64');
+            const shortHash = legacyEncrypt(newEventId);
             const urlSeguimiento = `${DEFAULT_EVENT_VALUES.TRACKING_BASE_URL}${shortHash}`;
 
             await conn.query(

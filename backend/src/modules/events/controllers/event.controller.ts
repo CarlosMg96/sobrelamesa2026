@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import fs from "fs";
 import path from "path";
+import { RowDataPacket } from "mysql2";
+import { db } from "../../../config/database";
 import { EventService } from "../services/event.service";
 import { sendResponse } from "../../../core/response";
 import { Event } from "../interfaces/event";
@@ -300,7 +302,21 @@ export class EventController {
                 return res.status(404).send("Cotización no encontrada");
             }
 
-            const { html, filename } = buildEventReportHtml(detail, mode);
+            let activePolicies: string[] = [];
+            if (mode === 'con-iva' || mode === 'sin-iva') {
+                try {
+                    const [polRows] = await db.query<RowDataPacket[]>(
+                        `SELECT politicas FROM politicas WHERE status = 1 ORDER BY row_order ASC, id ASC`
+                    );
+                    activePolicies = (polRows || [])
+                        .map((r) => String(r.politicas || '').trim())
+                        .filter(Boolean);
+                } catch {
+                    activePolicies = [];
+                }
+            }
+
+            const { html, filename } = buildEventReportHtml(detail, mode, undefined, activePolicies);
 
             if (req.query.format !== 'html') {
                 let pdfBuffer = await renderHtmlToPdfBuffer(html);
